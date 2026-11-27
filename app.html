@@ -482,6 +482,12 @@
             width: 160px;
         }
         #find-replace-bar input:focus { border-color: var(--accent); }
+        #find-replace-bar input[type="checkbox"] { width: auto; padding: 0; margin: 0; accent-color: var(--accent); }
+        #find-count { color: var(--text-dim); min-width: 62px; font-size: 0.74rem; white-space: nowrap; }
+        #find-count.none { color: #ff7b72; }
+        #find-case-label { display: flex; align-items: center; gap: 4px; color: var(--text-light); cursor: pointer; user-select: none; }
+        ::highlight(mc-find) { background-color: #ffe066; color: #111; }
+        ::highlight(mc-find-current) { background-color: #ff9f1c; color: #111; }
         #find-replace-bar button {
             background: var(--bg-hover);
             color: var(--text-light);
@@ -682,10 +688,13 @@
 <!-- ─── FIND & REPLACE BAR ──────────────────────────────────────── -->
 <div id="find-replace-bar">
     <span id="label-find">Find:</span>
-    <input type="text" id="find-input" placeholder="Search text...">
+    <input type="text" id="find-input" placeholder="Search text..." autocomplete="off" spellcheck="false">
+    <span id="find-count" aria-live="polite"></span>
+    <label id="find-case-label" title="Match case"><input type="checkbox" id="find-case"> Aa</label>
     <span id="label-replace">Replace:</span>
-    <input type="text" id="replace-input" placeholder="Replace with...">
-    <button onclick="performFindNext()" id="btn-find-next">Find Next</button>
+    <input type="text" id="replace-input" placeholder="Replace with..." autocomplete="off" spellcheck="false">
+    <button onclick="performFindPrev()" id="btn-find-prev" title="Previous match (Shift+Enter)">◀</button>
+    <button onclick="performFindNext()" id="btn-find-next" title="Next match (Enter)">Find Next</button>
     <button onclick="performReplace()" id="btn-replace">Replace</button>
     <button onclick="performReplaceAll()" id="btn-replace-all">Replace All</button>
     <button onclick="toggleFindReplaceBar()" style="margin-left:auto;">✕</button>
@@ -855,6 +864,20 @@ if (typeof marked !== 'undefined' && typeof marked.setOptions === 'function') {
     });
 }
 
+// ==highlighted== text -> <mark> (used by the toolbar's Highlight button)
+if (typeof marked !== 'undefined' && typeof marked.use === 'function') {
+    marked.use({ extensions: [{
+        name: 'mcMark',
+        level: 'inline',
+        start(src) { return src.indexOf('=='); },
+        tokenizer(src) {
+            const m = /^==(?=\S)([\s\S]*?\S)==(?!=)/.exec(src);
+            if (m) return { type: 'mcMark', raw: m[0], text: m[1], tokens: this.lexer.inlineTokens(m[1]) };
+        },
+        renderer(token) { return '<mark>' + this.parser.parseInline(token.tokens) + '</mark>'; }
+    }] });
+}
+
 function parseFrontMatter(text) {
     const fmRegex = /^---\s*\n([\s\S]*?)\n---\s*\n([\s\S]*)$/;
     const match = text.match(fmRegex);
@@ -870,7 +893,7 @@ function parseFrontMatter(text) {
             meta[key] = val;
         }
     });
-    return { meta, body: match[2] };
+    return { meta, body: match[2], raw: text.slice(0, text.length - match[2].length) };
 }
 
 function safeParseMarkdown(markdownText) {
@@ -888,7 +911,8 @@ function safeParseMarkdown(markdownText) {
 }
 
 function renderMarkdown(fullText) {
-    const { meta, body } = parseFrontMatter(fullText);
+    const { meta, body, raw } = parseFrontMatter(fullText);
+    window.__frontMatterRaw = raw || '';
     let rawHtml = safeParseMarkdown(body || '');
 
     let metaHtml = '';
@@ -914,6 +938,7 @@ function renderMarkdown(fullText) {
    MODE SWITCHER: Mode 2 (Visual WYSIWYG) <-> Mode 1 (Markdown Workspace)
 ───────────────────────────────────────────────────────────────── */
 function toggleEditorMode() {
+    if (typeof findClear === 'function') findClear();
     isWysiwygMode = !isWysiwygMode;
     if (isWysiwygMode) {
         modeToggleBtn.textContent = '✨ Mode: Visual Editor (WYSIWYG)';
@@ -931,116 +956,146 @@ function toggleEditorMode() {
 
 /* Bi-directional HTML to Markdown parser for Visual Editor mode */
 function htmlToMarkdown(html) {
-    const div = document.createElement('div');
-    div.innerHTML = html;
+    const root = document.createElement('div');
+    root.innerHTML = html;
     const buf = [];
+    let sawFrontMatter = false;
+
+    // Characters that would be re-read as Markdown if left as plain text
+    const escText = s => s.replace(/\u00a0/g, ' ')
+        .replace(/\\/g, '\\\\')
+        .replace(/([*`\[\]~<])/g, '\\$1')
+        .replace(/==/g, '\\=\\=')
+        .replace(/(^|\s)_|_(?=\s|$)/g, m => m.replace('_', '\\_'));
+    const escBlockStart = t => t.replace(/^(\d+)\.(\s)/, '$1\\.$2').replace(/^([#>]|[-+](?=\s))/, '\\$1');
+    const texOf = el => (el.querySelector('annotation[encoding="application/x-tex"]') || {}).textContent || '';
+    const attrTitle = el => el.getAttribute('title') ? ' "' + el.getAttribute('title').replace(/"/g, '&quot;') + '"' : '';
+    // **bold**, *italic*... : keep the markers hugging the text (spaces go outside)
+    const wrap = (m, inner) => {
+        const mt = inner.match(/^(\s*)([\s\S]*?)(\s*)$/);
+        return mt[2] ? mt[1] + m + mt[2] + m + mt[3] : inner;
+    };
+
+    function inline(node) {
+        const parts = [];
+        node.childNodes.forEach(child => {
+            if (child.nodeType === 3) { parts.push(escText(child.textContent)); return; }
+            if (child.nodeType !== 1) return;
+            const t = child.nodeName, cl = child.classList;
+            if (cl.contains('katex-display')) { parts.push('$$' + texOf(child) + '$$'); return; }
+            if (cl.contains('katex'))         { parts.push('$' + texOf(child) + '$'); return; }
+            if (cl.contains('copy-code-btn')) return;
+            switch (t) {
+                case 'STRONG': case 'B':               parts.push(wrap('**', inline(child))); break;
+                case 'EM': case 'I':                   parts.push(wrap('*',  inline(child))); break;
+                case 'DEL': case 'STRIKE': case 'S':   parts.push(wrap('~~', inline(child))); break;
+                case 'MARK':                           parts.push(wrap('==', inline(child))); break;
+                case 'CODE': {
+                    const c = child.textContent;
+                    parts.push(c.includes('`') ? '`` ' + c + ' ``' : '`' + c + '`');
+                    break;
+                }
+                case 'A':   parts.push('[' + inline(child) + '](' + (child.getAttribute('href') || '') + attrTitle(child) + ')'); break;
+                case 'IMG': parts.push('![' + (child.getAttribute('alt') || '') + '](' + (child.getAttribute('src') || '') + attrTitle(child) + ')'); break;
+                case 'BR':  parts.push('\n'); break;
+                case 'INPUT': break;                       // checkboxes are handled by the list code
+                default:    parts.push(inline(child));
+            }
+        });
+        return parts.join('');
+    }
+
+    function listToMd(list, depth) {
+        const ordered = list.nodeName === 'OL';
+        const pad = '    '.repeat(depth);
+        let out = '', n = 0;
+        Array.from(list.children).forEach(li => {
+            if (li.nodeName !== 'LI') return;
+            n++;
+            const clone = li.cloneNode(true);
+            const nested = Array.from(clone.children).filter(c => c.nodeName === 'UL' || c.nodeName === 'OL');
+            nested.forEach(x => x.remove());
+            const cb = clone.querySelector('input[type="checkbox"]');
+            const checked = cb ? cb.checked : false;
+            if (cb) cb.remove();
+            const text = inline(clone).trim().replace(/\n+/g, ' ');
+            out += pad + (ordered ? n + '. ' : '- ') + (cb ? '[' + (checked ? 'x' : ' ') + '] ' : '') + text + '\n';
+            nested.forEach(x => { out += listToMd(x, depth + 1); });
+        });
+        return out;
+    }
 
     function walk(node) {
-        if (node.nodeType === Node.TEXT_NODE) {
-            buf.push(node.textContent);
+        if (node.nodeType === 3) { buf.push(escText(node.textContent)); return; }
+        if (node.nodeType !== 1) return;
+        const cl = node.classList, tag = node.nodeName;
+        if (cl.contains('front-matter-box')) { sawFrontMatter = true; return; }
+        if (cl.contains('copy-code-btn')) return;
+        if (cl.contains('mermaid')) {
+            const code = node.getAttribute('data-mermaid-src') || node.textContent.trim();
+            buf.push('\n```mermaid\n' + code + '\n```\n\n');
             return;
         }
-        if (node.nodeType !== Node.ELEMENT_NODE) return;
-        if (node.classList && node.classList.contains('front-matter-box')) return;
+        if (cl.contains('katex-display')) { buf.push('\n$$' + texOf(node) + '$$\n\n'); return; }
 
-        const tag = node.nodeName;
         switch (tag) {
-            case 'H1': buf.push('\n# '   + innerText(node) + '\n\n'); return;
-            case 'H2': buf.push('\n## '  + innerText(node) + '\n\n'); return;
-            case 'H3': buf.push('\n### ' + innerText(node) + '\n\n'); return;
-            case 'H4': buf.push('\n#### '+ innerText(node) + '\n\n'); return;
-            case 'STRONG': case 'B': buf.push('**' + innerText(node) + '**'); return;
-            case 'EM':    case 'I': buf.push('*'  + innerText(node) + '*');  return;
-            case 'DEL': case 'STRIKE': case 'S': buf.push('~~' + innerText(node) + '~~'); return;
-            case 'MARK': buf.push('==' + innerText(node) + '=='); return;
-            case 'CODE':
-                if (node.closest('pre')) { buf.push(node.textContent); return; }
-                buf.push('`' + node.textContent + '`'); return;
+            case 'H1': case 'H2': case 'H3': case 'H4': case 'H5': case 'H6':
+                buf.push('\n' + '#'.repeat(Number(tag[1])) + ' ' + inline(node).trim().replace(/\n+/g, ' ') + '\n\n');
+                return;
             case 'PRE': {
-                const lang = (node.querySelector('code')?.className || '').replace('language-', '');
-                buf.push('\n```' + lang + '\n' + (node.querySelector('code')?.textContent || node.textContent).trim() + '\n```\n\n');
+                const code = node.querySelector('code');
+                const lang = ((code && code.className.match(/language-([\w+#-]+)/)) || [])[1] || '';
+                const text = (code ? code.textContent : node.textContent).replace(/\n+$/, '');
+                const fence = text.includes('```') ? '````' : '```';
+                buf.push('\n' + fence + lang + '\n' + text + '\n' + fence + '\n\n');
                 return;
             }
-            case 'A':   buf.push('[' + innerText(node) + '](' + node.href + ')'); return;
-            case 'IMG': buf.push('![' + (node.alt || '') + '](' + node.src + ')'); return;
-            case 'HR':  buf.push('\n---\n\n'); return;
-            case 'BR':  buf.push('\n'); return;
-            case 'DIV': {
-                // plain <div> lines created by the browser's Enter key -> treat as paragraphs
-                if (node.className || node.querySelector('h1,h2,h3,h4,p,ul,ol,pre,table,blockquote,div')) break;
-                const t = innerText(node).trim();
-                if (t) buf.push(t + '\n\n');
-                return;
-            }
-            case 'P':   {
-                const t = innerText(node).trim();
-                if (t) buf.push(t + '\n\n');
+            case 'HR': buf.push('\n---\n\n'); return;
+            case 'BR': buf.push('\n'); return;
+            case 'P': case 'DIV': {
+                if (tag === 'DIV' && node.querySelector('h1,h2,h3,h4,h5,h6,p,ul,ol,pre,table,blockquote,div,.mermaid,.katex-display')) break;
+                const t = inline(node).trim();
+                if (t) buf.push(escBlockStart(t) + '\n\n');
                 return;
             }
             case 'BLOCKQUOTE': {
-                const lines = innerText(node).trim().split('\n');
-                buf.push(lines.map(l => '> ' + l).join('\n') + '\n\n');
+                const inner = htmlToMarkdown(node.innerHTML);
+                buf.push(inner.split('\n').map(l => l ? '> ' + l : '>').join('\n') + '\n\n');
                 return;
             }
-            case 'UL': {
-                Array.from(node.children).forEach(li => {
-                    const cb = li.querySelector('input[type="checkbox"]');
-                    if (cb) {
-                        buf.push('- [' + (cb.checked ? 'x' : ' ') + '] ' + li.textContent.replace(/^\s*/, '') + '\n');
-                    } else {
-                        buf.push('- ' + innerText(li).trim() + '\n');
-                    }
-                });
-                buf.push('\n');
-                return;
-            }
-            case 'OL': {
-                Array.from(node.children).forEach((li, i) => {
-                    buf.push((i + 1) + '. ' + innerText(li).trim() + '\n');
-                });
-                buf.push('\n');
-                return;
-            }
+            case 'UL': case 'OL': buf.push(listToMd(node, 0) + '\n'); return;
             case 'TABLE': {
-                const ths = Array.from(node.querySelectorAll('thead th, thead td'));
-                if (ths.length) {
-                    buf.push('| ' + ths.map(th => innerText(th).trim()).join(' | ') + ' |\n');
-                    buf.push('| ' + ths.map(() => '---').join(' | ') + ' |\n');
-                }
-                node.querySelectorAll('tbody tr').forEach(tr => {
-                    const tds = Array.from(tr.querySelectorAll('td, th'));
-                    buf.push('| ' + tds.map(td => innerText(td).trim()).join(' | ') + ' |\n');
-                });
+                const rows = Array.from(node.querySelectorAll('tr'));
+                if (!rows.length) return;
+                const cells = r => Array.from(r.children).filter(c => c.nodeName === 'TH' || c.nodeName === 'TD');
+                const cellMd = c => inline(c).trim().replace(/\|/g, '\\|').replace(/\n+/g, ' ');
+                const head = cells(rows[0]);
+                buf.push('\n| ' + head.map(cellMd).join(' | ') + ' |\n');
+                buf.push('| ' + head.map(c => {
+                    const al = (c.getAttribute('align') || c.style.textAlign || '').toLowerCase();
+                    return al === 'center' ? ':---:' : al === 'right' ? '---:' : al === 'left' ? ':---' : '---';
+                }).join(' | ') + ' |\n');
+                rows.slice(1).forEach(tr => buf.push('| ' + cells(tr).map(cellMd).join(' | ') + ' |\n'));
                 buf.push('\n');
+                return;
+            }
+            case 'STRONG': case 'B': case 'EM': case 'I': case 'DEL': case 'STRIKE': case 'S':
+            case 'MARK': case 'CODE': case 'A': case 'IMG': case 'SPAN': case 'SUP': case 'SUB': {
+                const holder = document.createElement('div');
+                holder.appendChild(node.cloneNode(true));
+                buf.push(inline(holder));
                 return;
             }
         }
         node.childNodes.forEach(walk);
     }
 
-    function innerText(node) {
-        const parts = [];
-        node.childNodes.forEach(child => {
-            if (child.nodeType === Node.TEXT_NODE) {
-                parts.push(child.textContent);
-            } else if (child.nodeType === Node.ELEMENT_NODE) {
-                const t = child.nodeName;
-                const inner = innerText(child);
-                if      (t === 'STRONG' || t === 'B')  parts.push('**' + inner + '**');
-                else if (t === 'EM'    || t === 'I')   parts.push('*'  + inner + '*');
-                else if (t === 'DEL' || t === 'STRIKE' || t === 'S') parts.push('~~' + inner + '~~');
-                else if (t === 'MARK')                 parts.push('==' + inner + '==');
-                else if (t === 'CODE')                 parts.push('`'  + inner + '`');
-                else if (t === 'A')                    parts.push('[' + inner + '](' + child.href + ')');
-                else if (t === 'BR')                   parts.push('\n');
-                else parts.push(inner);
-            }
-        });
-        return parts.join('');
-    }
-
-    walk(div);
-    return buf.join('').trim();
+    walk(root);
+    // collapse runs of blank lines, but never inside fenced code blocks
+    let md = buf.join('').split(/(```+[^\n]*\n[\s\S]*?\n```+)/g)
+        .map((seg, i) => i % 2 ? seg : seg.replace(/\n{3,}/g, '\n\n')).join('').trim();
+    if (sawFrontMatter && window.__frontMatterRaw) md = window.__frontMatterRaw.trimEnd() + '\n\n' + md;
+    return md;
 }
 
 function generateOutlineTOC() {
@@ -1110,6 +1165,7 @@ function updatePreviewAndPostProcess() {
     if (isWysiwygMode && isUpdating) return;
     preview.innerHTML = renderMarkdown(editor.value);
     generateOutlineTOC();
+    preview.querySelectorAll('.front-matter-box').forEach(b => b.setAttribute('contenteditable', 'false'));
 
     if (window.mermaid) {
         try {
@@ -1127,6 +1183,8 @@ function updatePreviewAndPostProcess() {
                 const mermaidDiv = document.createElement('div');
                 mermaidDiv.className = 'mermaid';
                 mermaidDiv.textContent = cleanCode;
+                mermaidDiv.setAttribute('data-mermaid-src', cleanCode);
+                mermaidDiv.setAttribute('contenteditable', 'false');
                 
                 if (preEl.parentNode) {
                     preEl.parentNode.replaceChild(mermaidDiv, preEl);
@@ -1164,10 +1222,11 @@ function updatePreviewAndPostProcess() {
                     {left: '$$', right: '$$', display: true},
                     {left: '$', right: '$', display: false},
                     {left: '\\(', right: '\\)', display: false},
-                    {left: '[', right: ']', display: true}
+                    {left: '\\[', right: '\\]', display: true}
                 ],
                 throwOnError: false
             });
+            preview.querySelectorAll('.katex-display, .katex').forEach(k => k.setAttribute('contenteditable', 'false'));
         } catch (e) { console.warn('KaTeX render warning:', e); }
     }
 }
@@ -1318,7 +1377,7 @@ preview.addEventListener('keydown', e => {
     const k = e.key.toLowerCase();
     if      (k === 's')             { e.preventDefault(); saveMarkdownFile(); }
     else if (k === 'k')             { e.preventDefault(); openLinkModal(); }
-    else if (k === 'f' || k === 'h') { e.preventDefault(); toggleFindReplaceBar(); }
+    else if (k === 'f' || k === 'h') { e.preventDefault(); openFindBar(); }
 });
 
 /* Bi-directional synchronization when editing in Visual Editor Mode */
@@ -1353,8 +1412,8 @@ editor.addEventListener('keydown', e => {
         else if (e.key === 'b') { e.preventDefault(); insertMarkdown('**', '**', 'bold text'); }
         else if (e.key === 'i') { e.preventDefault(); insertMarkdown('*', '*', 'italic text'); }
         else if (e.key === 'k') { e.preventDefault(); openLinkModal(); }
-        else if (e.key === 'f') { e.preventDefault(); toggleFindReplaceBar(); }
-        else if (e.key === 'h') { e.preventDefault(); toggleFindReplaceBar(); }
+        else if (e.key === 'f') { e.preventDefault(); openFindBar(); }
+        else if (e.key === 'h') { e.preventDefault(); openFindBar(); }
     }
 });
 
@@ -1805,57 +1864,272 @@ function closeValidatorModal() {
     document.getElementById('val-modal-overlay').classList.remove('open');
 }
 
-function toggleFindReplaceBar() {
-    const bar = document.getElementById('find-replace-bar');
-    bar.classList.toggle('open');
-    if (bar.classList.contains('open')) {
-        document.getElementById('find-input').focus();
+/* ─────────────────────────────────────────────────────────────────
+   FIND & REPLACE  (works in both Visual Editor and Markdown Workspace)
+───────────────────────────────────────────────────────────────── */
+let findMatches = [];   // Visual Editor: DOM Ranges.  Markdown Workspace: text offsets
+let findCurrent = -1;
+
+const fid = id => document.getElementById(id);
+const findFold = s => fid('find-case').checked ? s : s.toLowerCase();
+const findBarOpen = () => fid('find-replace-bar').classList.contains('open');
+
+function findCollectPreview(query) {
+    const ranges = [];
+    const q = findFold(query);
+    const walker = document.createTreeWalker(preview, NodeFilter.SHOW_TEXT, {
+        acceptNode(n) {
+            const p = n.parentElement;
+            if (!p || p.closest('.copy-code-btn, svg, .mermaid, .katex, .katex-display, .front-matter-box, script, style'))
+                return NodeFilter.FILTER_REJECT;
+            return NodeFilter.FILTER_ACCEPT;
+        }
+    });
+    let node;
+    while ((node = walker.nextNode())) {
+        const text = findFold(node.nodeValue);
+        let i = 0;
+        while ((i = text.indexOf(q, i)) !== -1) {
+            const r = document.createRange();
+            r.setStart(node, i);
+            r.setEnd(node, i + q.length);
+            ranges.push(r);
+            i += q.length;
+        }
+    }
+    return ranges;
+}
+
+function findCollectSource(query) {
+    const out = [];
+    const hay = findFold(editor.value), q = findFold(query);
+    let i = 0;
+    while ((i = hay.indexOf(q, i)) !== -1) { out.push(i); i += q.length; }
+    return out;
+}
+
+function findPaint() {
+    if (!(window.CSS && CSS.highlights && window.Highlight)) return;
+    CSS.highlights.delete('mc-find');
+    CSS.highlights.delete('mc-find-current');
+    if (!isWysiwygMode || !findMatches.length) return;
+    CSS.highlights.set('mc-find', new Highlight(...findMatches));
+    if (findCurrent >= 0 && findMatches[findCurrent]) {
+        CSS.highlights.set('mc-find-current', new Highlight(findMatches[findCurrent]));
     }
 }
 
-function performFindNext() {
-    const query = document.getElementById('find-input').value;
-    if (!query) return;
-    const content = editor.value;
-    const start = editor.selectionEnd;
-    const idx = content.indexOf(query, start);
-    if (idx !== -1) {
-        editor.setSelectionRange(idx, idx + query.length);
-        editor.focus();
-    } else {
-        const wrapIdx = content.indexOf(query, 0);
-        if (wrapIdx !== -1) {
-            editor.setSelectionRange(wrapIdx, wrapIdx + query.length);
-            editor.focus();
-        } else {
-            showToast('🔍 Text not found');
+function findShowCount(query) {
+    const el = fid('find-count');
+    const n = findMatches.length;
+    el.classList.remove('none');
+    if (!query) el.textContent = '';
+    else if (!n) { el.textContent = 'No results'; el.classList.add('none'); }
+    else el.textContent = (findCurrent >= 0 ? (findCurrent + 1) + ' of ' + n : n + ' found');
+}
+
+function findClear() {
+    findMatches = [];
+    findCurrent = -1;
+    if (window.CSS && CSS.highlights) { CSS.highlights.delete('mc-find'); CSS.highlights.delete('mc-find-current'); }
+    const c = document.getElementById('find-count');
+    if (c) { c.textContent = ''; c.classList.remove('none'); }
+}
+
+// Scroll a textarea so that character `idx` is in the middle of the view
+function scrollTextareaToIndex(ta, idx) {
+    const cs = getComputedStyle(ta);
+    const m = document.createElement('div');
+    ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'tabSize',
+     'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft'].forEach(p => { m.style[p] = cs[p]; });
+    m.style.cssText += ';position:absolute;visibility:hidden;top:0;left:-9999px;box-sizing:border-box;' +
+                       'white-space:pre-wrap;overflow-wrap:break-word;word-wrap:break-word;width:' + ta.clientWidth + 'px;';
+    m.textContent = ta.value.substring(0, idx);
+    const mark = document.createElement('span');
+    mark.textContent = '\u200b';
+    m.appendChild(mark);
+    document.body.appendChild(m);
+    const top = mark.offsetTop;
+    document.body.removeChild(m);
+    ta.scrollTop = Math.max(0, top - ta.clientHeight / 2);
+}
+
+// Index of the first match at/after the caret (or the last one before it when going backwards)
+function findStartIndex(step) {
+    const n = findMatches.length;
+    if (isWysiwygMode) {
+        const caret = (savedRange && preview.contains(savedRange.startContainer)) ? savedRange : null;
+        if (!caret) return step < 0 ? n - 1 : 0;
+        if (step < 0) {
+            for (let i = n - 1; i >= 0; i--)
+                if (findMatches[i].compareBoundaryPoints(Range.START_TO_START, caret) < 0) return i;
+            return n - 1;
         }
+        for (let i = 0; i < n; i++)
+            if (findMatches[i].compareBoundaryPoints(Range.START_TO_START, caret) >= 0) return i;
+        return 0;
     }
+    const pos = editor.selectionStart;
+    if (step < 0) {
+        for (let i = n - 1; i >= 0; i--) if (findMatches[i] < pos) return i;
+        return n - 1;
+    }
+    for (let i = 0; i < n; i++) if (findMatches[i] >= pos) return i;
+    return 0;
+}
+
+function findShow(query) {
+    findShowCount(query);
+    if (findCurrent < 0) { findPaint(); return; }
+    if (isWysiwygMode) {
+        const r = findMatches[findCurrent];
+        if (window.CSS && CSS.highlights && window.Highlight) {
+            findPaint();
+        } else {                                   // older browsers: use the real selection
+            const s = window.getSelection();
+            s.removeAllRanges();
+            s.addRange(r);
+        }
+        const el = r.startContainer.parentElement;
+        if (el) el.scrollIntoView({ block: 'center' });
+    } else {
+        const idx = findMatches[findCurrent];
+        editor.focus();
+        editor.setSelectionRange(idx, idx + query.length);
+        scrollTextareaToIndex(editor, idx);
+    }
+    if (findBarOpen()) fid('find-input').focus();   // keep typing / pressing Enter in the find box
+}
+
+// step: 1 = next, -1 = previous.  fromTyping: start again from the caret
+function findGo(step, fromTyping) {
+    const query = fid('find-input').value;
+    if (!query) { findClear(); return; }
+    findMatches = isWysiwygMode ? findCollectPreview(query) : findCollectSource(query);
+    const n = findMatches.length;
+    if (!n) {
+        findCurrent = -1;
+        findPaint();
+        findShowCount(query);
+        if (!fromTyping) showToast('🔍 Text not found');
+        return;
+    }
+    if (fromTyping || findCurrent < 0 || findCurrent >= n) findCurrent = findStartIndex(step);
+    else findCurrent = (findCurrent + step + n) % n;
+    findShow(query);
+}
+
+function performFindNext() { findGo(1, false); }
+function performFindPrev() { findGo(-1, false); }
+
+function openFindBar() {
+    fid('find-replace-bar').classList.add('open');
+    const input = fid('find-input');
+    let sel = '';
+    if (isWysiwygMode) {
+        const s = window.getSelection();
+        if (s.rangeCount && s.anchorNode && preview.contains(s.anchorNode)) sel = s.toString();
+        else if (savedRange && preview.contains(savedRange.startContainer)) sel = savedRange.toString();
+    } else if (document.activeElement === editor) {
+        sel = editor.value.substring(editor.selectionStart, editor.selectionEnd);
+    }
+    if (sel && sel.length <= 100 && !/\n/.test(sel)) { input.value = sel; findCurrent = -1; findGo(1, true); }
+    input.focus();
+    input.select();
+}
+
+function closeFindBar() {
+    fid('find-replace-bar').classList.remove('open');
+    findClear();
+    if (isWysiwygMode) preview.focus(); else editor.focus();
+}
+
+function toggleFindReplaceBar() {
+    if (findBarOpen()) closeFindBar(); else openFindBar();
 }
 
 function performReplace() {
-    const query = document.getElementById('find-input').value;
-    const replacement = document.getElementById('replace-input').value;
+    const query = fid('find-input').value;
+    const repl = fid('replace-input').value;
     if (!query) return;
-    const start = editor.selectionStart;
-    const end = editor.selectionEnd;
-    const selected = editor.value.substring(start, end);
-    if (selected === query) {
-        editor.value = editor.value.substring(0, start) + replacement + editor.value.substring(end);
-        editor.dispatchEvent(new Event('input'));
+    findMatches = isWysiwygMode ? findCollectPreview(query) : findCollectSource(query);
+    const n = findMatches.length;
+    if (!n) { findClear(); fid('find-count').textContent = 'No results'; fid('find-count').classList.add('none'); showToast('🔍 Text not found'); return; }
+    if (findCurrent < 0 || findCurrent >= n) findCurrent = findStartIndex(1);
+
+    if (isWysiwygMode) {
+        const r = findMatches[findCurrent];
+        const tn = document.createTextNode(repl);
+        r.deleteContents();
+        r.insertNode(tn);
+        const after = document.createRange();
+        after.setStartAfter(tn);
+        after.collapse(true);
+        savedRange = after;                        // continue searching after the replacement
+        syncPreviewToEditor();
+    } else {
+        const idx = findMatches[findCurrent];
+        srcReplace(idx, idx + query.length, repl, idx + repl.length, idx + repl.length);
     }
-    performFindNext();
+    findCurrent = -1;
+    findGo(1, true);
 }
 
 function performReplaceAll() {
-    const query = document.getElementById('find-input').value;
-    const replacement = document.getElementById('replace-input').value;
+    const query = fid('find-input').value;
+    const repl = fid('replace-input').value;
     if (!query) return;
-    const regex = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g');
-    editor.value = editor.value.replace(regex, replacement);
-    editor.dispatchEvent(new Event('input'));
-    showToast('✓ Replaced all instances');
+    let count = 0;
+    if (isWysiwygMode) {
+        const ranges = findCollectPreview(query);
+        count = ranges.length;
+        for (let i = ranges.length - 1; i >= 0; i--) {   // last to first keeps earlier offsets valid
+            ranges[i].deleteContents();
+            ranges[i].insertNode(document.createTextNode(repl));
+        }
+        if (count) syncPreviewToEditor();
+    } else {
+        const value = editor.value;
+        const positions = findCollectSource(query);
+        count = positions.length;
+        if (count) {
+            let out = '', last = 0;
+            positions.forEach(p => { out += value.substring(last, p) + repl; last = p + query.length; });
+            out += value.substring(last);
+            const keep = editor.selectionStart;
+            srcReplace(0, value.length, out, Math.min(keep, out.length), Math.min(keep, out.length));
+        }
+    }
+    findClear();
+    if (count) {
+        fid('find-count').textContent = count + ' replaced';
+        showToast('✓ Replaced ' + count + (count === 1 ? ' match' : ' matches'));
+    } else {
+        fid('find-count').textContent = 'No results';
+        fid('find-count').classList.add('none');
+        showToast('🔍 Text not found');
+    }
+    if (findBarOpen()) fid('find-input').focus();
 }
+
+// Keyboard: Enter / Shift+Enter / Esc inside the find bar, Ctrl+F / Ctrl+H anywhere
+fid('find-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); findGo(e.shiftKey ? -1 : 1, false); }
+    else if (e.key === 'Escape') { e.preventDefault(); closeFindBar(); }
+});
+fid('find-input').addEventListener('input', () => { findCurrent = -1; findGo(1, true); });
+fid('find-case').addEventListener('change', () => { findCurrent = -1; findGo(1, true); });
+fid('replace-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); performReplace(); }
+    else if (e.key === 'Escape') { e.preventDefault(); closeFindBar(); }
+});
+document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === 'f' || e.key === 'F' || e.key === 'h' || e.key === 'H')) {
+        e.preventDefault();
+        e.stopPropagation();
+        openFindBar();
+    }
+}, true);
 
 function handleDragOver(e) { e.preventDefault(); }
 
@@ -2127,43 +2401,205 @@ function exportPdfDocument() {
 }
 
 const markchromeDocument = `---
-title: MarkChrome Universal Markdown Workspace
-author: Technical Writer / AI Assistant
-tags: [markdown, commonmark, gfm, latex, mermaid, wysiwyg]
+title: MarkChrome 3.0 — Universal Markdown Workspace & Visual Editor
+author: Amir Ali Tayyab
+tags: [markdown, wysiwyg, mermaid, katex, showcase]
 ---
 
-# Welcome to MarkChrome
+# Welcome to MarkChrome 3.0
 
-MarkChrome is set to **Visual Editor (WYSIWYG)** by default. Click and edit directly on this pane just like Microsoft Word!
+**Write Markdown or edit visually, preview instantly, and save your files locally.**
 
-### Key Features (For Laymen)
+MarkChrome is a free, browser-based Markdown workspace. It opens in **Visual Editor** mode, where you click and type directly on the formatted page, and it switches in one click to the classic **Markdown Workspace** (source on the left, live preview on the right). There is no account, no server and no install: your files never leave your computer.
 
-* **Mode Switcher:** Defaulted to Mode 2 (Visual Editor), with instant toggling to Mode 1 (Markdown Workspace) if raw code inspection is needed.
-* **Smart File Manager:** Open, edit, and save \`.md\` or \`.txt\` files directly on your computer.
-* **One-Click Exports:** Turn your notes into ready-to-share web pages (\`HTML\`) or documents (\`PDF\`).
+### Highlights
+
+- **Two modes:** Visual Editor (WYSIWYG) and Markdown Workspace, switched from the top bar
+- **Rich content:** Mermaid diagrams, KaTeX math, syntax-highlighted code, tables and task lists
+- **Writing tools:** outline sidebar, find & replace, Zen mode and a Markdown validator
+- **Output:** save \`.md\`, export HTML or PDF, or copy formatted rich text into Word or email
+- **Safety net:** auto-recovery every 3 seconds, three themes, and English / Español / اردو
+
+### How it works
+
+1. Open MarkChrome in your browser (or download the standalone HTML file).
+2. Type in the Visual Editor, or switch to the Markdown Workspace.
+3. Format with the toolbar, shortcuts or plain Markdown.
+4. Save a \`.md\` file, export HTML or PDF, or copy rich text.
 
 ---
 
-# Extended Markdown Showcase
+# Markdown Showcase
 
-Write **Markdown** in the left pane or edit visually on this preview pane.
+Everything below is live: click into it, edit it, and try every toolbar button. Switch modes to compare the source with the result.
 
-### 1. Math Equations (KaTeX)
+## 1. Headings
 
-When $a \\ne 0$, there are two solutions to $ax^2 + bx + c = 0$:
+# Heading 1
+## Heading 2
+### Heading 3
+#### Heading 4
+##### Heading 5
+###### Heading 6
 
-$$x = {-b \\pm \\sqrt{b^2-4ac} \\over 2a}$$
+## 2. Text Styles
+
+This sentence has **bold**, *italic*, ***bold and italic***, ~~strikethrough~~, ==highlighted== text and \`inline code\`.
+
+A line break inside a paragraph
+stays on its own line.
+
+## 3. Links and Images
+
+- Inline link: [MarkChrome on GitHub](https://github.com/aatayyab/MarkChrome)
+- Link with a tooltip: [Live editor](https://aatayyab.github.io/MarkChrome/ "Open the hosted editor")
+- Reference-style link: [Markdown guide][guide]
+- Automatic link: <https://aatayyab.github.io/MarkChrome/>
+
+[guide]: https://www.markdownguide.org "The Markdown Guide"
+
+![MarkChrome sample image](data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPSczMjAnIGhlaWdodD0nOTAnIHZpZXdCb3g9JzAgMCAzMjAgOTAnPjxyZWN0IHdpZHRoPSczMjAnIGhlaWdodD0nOTAnIHJ4PScxNCcgZmlsbD0nIzBiNjZkOCcvPjx0ZXh0IHg9JzE2MCcgeT0nNTcnIGZvbnQtZmFtaWx5PSdBcmlhbCcgZm9udC1zaXplPSczMCcgZm9udC13ZWlnaHQ9JzcwMCcgZmlsbD0nd2hpdGUnIHRleHQtYW5jaG9yPSdtaWRkbGUnPk1hcmtDaHJvbWU8L3RleHQ+PC9zdmc+)
+
+## 4. Lists
+
+**Bulleted list**
+
+- First item
+- Second item
+  - Nested item
+  - Another nested item
+    - A third level
+- Third item
+
+**Numbered list**
+
+1. Open the editor
+2. Write something
+   1. Use the toolbar
+   2. Or type Markdown
+3. Save your file
+
+**Task list**
+
+- [x] Install nothing
+- [x] Open MarkChrome
+- [ ] Write your first document
+- [ ] Export it as PDF
+
+## 5. Blockquotes
+
+> **Tip:** Drag any \`.md\` or \`.txt\` file onto the window to open it instantly.
+>
+> > Blockquotes can be nested.
+
+## 6. Code
+
+Inline code looks like \`const answer = 42;\`. Fenced blocks get syntax colours and a **Copy** button:
+
+\`\`\`javascript
+// Greet a user
+function greet(name) {
+  const message = \`Hello, \${name}!\`;
+  console.log(message);
+  return message.length;
+}
+\`\`\`
+
+\`\`\`python
+def fibonacci(n):
+    a, b = 0, 1
+    for _ in range(n):
+        yield a
+        a, b = b, a + b
+
+print(list(fibonacci(10)))
+\`\`\`
+
+\`\`\`json
+{
+  "name": "MarkChrome",
+  "version": "3.0",
+  "features": ["wysiwyg", "mermaid", "katex"]
+}
+\`\`\`
+
+\`\`\`bash
+git add .
+git commit -m "Release 3.0"
+git push origin main
+\`\`\`
+
+## 7. Tables
+
+| Feature         | Mode            | Shortcut |
+| :-------------- | :-------------: | -------: |
+| Save file       | Both            | Ctrl+S   |
+| Insert link     | Both            | Ctrl+K   |
+| Find & replace  | Both            | Ctrl+F   |
+| Exit Zen mode   | Both            | Esc      |
+
+Columns can be left-aligned, centered or right-aligned using \`:---\`, \`:---:\` and \`---:\` in the divider row.
+
+## 8. Horizontal Rules
+
+Three dashes on their own line draw a divider:
 
 ---
 
-### 2. Architectural Diagrams (Mermaid)
+## 9. Math (KaTeX)
+
+Inline math sits inside a sentence: the famous equation $E = mc^2$, or the area of a circle $A = \\pi r^2$.
+
+Display math gets its own line:
+
+$$x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$$
+
+$$\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}$$
+
+Writing prices or other dollar signs? Put them in code, like \`$5\` or \`$19.99\`, so they are not read as math.
+
+## 10. Diagrams (Mermaid)
+
+A flowchart:
 
 \`\`\`mermaid
-graph TD;
-    A[Markdown Source] --> B(Marked.js Parser);
-    B --> C{DOMPurify Sanitizer};
-    C --> D[Rendered Preview];
+graph TD
+    A[Write Markdown] --> B{Visual or Source?}
+    B -->|Visual| C[Edit on the page]
+    B -->|Source| D[Edit in the left pane]
+    C --> E[Save or Export]
+    D --> E
 \`\`\`
+
+A sequence diagram:
+
+\`\`\`mermaid
+sequenceDiagram
+    participant U as You
+    participant M as MarkChrome
+    U->>M: Type Markdown
+    M-->>U: Live preview
+    U->>M: Export PDF
+    M-->>U: Finished document
+\`\`\`
+
+## 11. Front Matter
+
+The block at the very top of this document (between the two \`---\` lines) is YAML front matter. MarkChrome shows it as a metadata box, which is handy for Hugo, Jekyll and MkDocs.
+
+## 12. Shortcodes and Shortcuts
+
+- Type \`//date\` then press Space to insert the current date and time (source pane).
+- Type \`//table\` then press Space to insert a starter table (source pane).
+- **Ctrl+S** save, **Ctrl+B** bold, **Ctrl+I** italic, **Ctrl+K** link, **Ctrl+F** find, **Esc** leave Zen mode.
+
+## 13. Escaping Characters
+
+Put a backslash before a symbol to show it literally: \\*not italic\\*, \\# not a heading, and \\[not a link\\].
+
+---
+
+*That is everything MarkChrome supports. Delete this sample any time with **New**, or keep it as a cheat sheet.*
 `;
 
 const savedDraft = localStorage.getItem('markchrome_draft');
