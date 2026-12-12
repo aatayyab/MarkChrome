@@ -94,7 +94,6 @@
         /* ZEN MODE OVERRIDES */
         body.zen-mode #menu-bar,
         body.zen-mode #status-bar,
-        body.zen-mode #find-replace-bar,
         body.zen-mode #toc-sidebar {
             display: none !important;
         }
@@ -103,6 +102,17 @@
             transition: opacity 0.2s;
         }
         body.zen-mode .pane-header:hover { opacity: 1; }
+
+        /* Zen shows ONLY the pane you are working in:
+           Visual Editor mode -> the visual page,  Markdown Workspace mode -> the code window */
+        body.zen-visual #editor-pane,
+        body.zen-source #preview-pane { display: none !important; }
+        body.zen-visual #preview,
+        body.zen-source #editor {
+            align-self: center;
+            width: 100%;
+            max-width: 1000px;
+        }
 
         /* ─── TOP MENU BAR ─────────────────────────────────────── */
         #menu-bar {
@@ -975,6 +985,7 @@ function renderMarkdown(fullText) {
 function toggleEditorMode() {
     if (typeof findClear === 'function') findClear();
     isWysiwygMode = !isWysiwygMode;
+    applyZenLayout();
     if (isWysiwygMode) {
         modeToggleBtn.textContent = '✨ Mode: Visual Editor (WYSIWYG)';
         modeToggleBtn.classList.add('active-mode');
@@ -1027,7 +1038,11 @@ function htmlToMarkdown(html) {
                 case 'MARK':                           parts.push(wrap('==', inline(child))); break;
                 case 'CODE': {
                     const c = child.textContent;
-                    parts.push(c.includes('`') ? '`` ' + c + ' ``' : '`' + c + '`');
+                    // the delimiter must be longer than any backtick run inside the code
+                    const runs = c.match(/`+/g) || [];
+                    const fence = '`'.repeat(runs.reduce((m, r) => Math.max(m, r.length), 0) + 1);
+                    const sp = (c.trim() && /^[` ]|[` ]$/.test(c)) ? ' ' : '';
+                    parts.push(fence + sp + c + sp + fence);
                     break;
                 }
                 case 'A':   parts.push('[' + inline(child) + '](' + (child.getAttribute('href') || '') + attrTitle(child) + ')'); break;
@@ -1044,6 +1059,8 @@ function htmlToMarkdown(html) {
         const ordered = list.nodeName === 'OL';
         const pad = '    '.repeat(depth);
         let out = '', n = 0;
+        // a list whose items are wrapped in <p> had blank lines between them: keep it that way
+        const loose = Array.from(list.children).some(x => x.nodeName === 'LI' && x.querySelector(':scope > p'));
         Array.from(list.children).forEach(li => {
             if (li.nodeName !== 'LI') return;
             n++;
@@ -1056,6 +1073,7 @@ function htmlToMarkdown(html) {
             const text = inline(clone).trim().replace(/\n+/g, ' ');
             out += pad + (ordered ? n + '. ' : '- ') + (cb ? '[' + (checked ? 'x' : ' ') + '] ' : '') + text + '\n';
             nested.forEach(x => { out += listToMd(x, depth + 1); });
+            if (loose) out += '\n';
         });
         return out;
     }
@@ -1196,8 +1214,11 @@ function jumpToHeading(h, idx) {
     setTimeout(() => { tocJumpLock = false; isScrolling = false; }, 500);
 }
 
+let previewStale = false;   // true when the preview could not be redrawn because Zen is hiding it
+
 function updatePreviewAndPostProcess() {
     if (isWysiwygMode && isUpdating) return;
+    if (document.body.classList.contains('zen-source')) { previewStale = true; return; }   // hidden: redraw when Zen ends
     preview.innerHTML = renderMarkdown(editor.value);
     generateOutlineTOC();
     preview.querySelectorAll('.front-matter-box').forEach(b => b.setAttribute('contenteditable', 'false'));
@@ -1278,10 +1299,25 @@ function toggleTocSidebar() {
     tocSidebar.classList.toggle('collapsed');
 }
 
+// Which pane Zen shows follows the current mode
+function applyZenLayout() {
+    const zen = document.body.classList.contains('zen-mode');
+    document.body.classList.toggle('zen-visual', zen && isWysiwygMode);
+    document.body.classList.toggle('zen-source', zen && !isWysiwygMode);
+    if (previewStale && !document.body.classList.contains('zen-source')) {
+        previewStale = false;
+        updatePreviewAndPostProcess();
+    }
+}
+
 function toggleZenMode() {
     document.body.classList.toggle('zen-mode');
+    applyZenLayout();
     if (document.body.classList.contains('zen-mode')) {
-        showToast('🧘 Zen Mode Active (tap ✕ Exit Zen or press Esc)');
+        (isWysiwygMode ? preview : editor).focus({ preventScroll: true });
+        showToast(isWysiwygMode
+            ? '🧘 Zen: Visual Editor only (tap ✕ Exit Zen or press Esc)'
+            : '🧘 Zen: code editor only (tap ✕ Exit Zen or press Esc)');
     } else {
         showToast('Normal Workspace View');
     }
@@ -2338,13 +2374,13 @@ function performReplaceAll() {
 // Keyboard: Enter / Shift+Enter / Esc inside the find bar, Ctrl+F / Ctrl+H anywhere
 fid('find-input').addEventListener('keydown', e => {
     if (e.key === 'Enter') { e.preventDefault(); findGo(e.shiftKey ? -1 : 1, false); }
-    else if (e.key === 'Escape') { e.preventDefault(); closeFindBar(); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeFindBar(); }
 });
 fid('find-input').addEventListener('input', () => { findCurrent = -1; findGo(1, true); });
 fid('find-case').addEventListener('change', () => { findCurrent = -1; findGo(1, true); });
 fid('replace-input').addEventListener('keydown', e => {
     if (e.key === 'Enter') { e.preventDefault(); performReplace(); }
-    else if (e.key === 'Escape') { e.preventDefault(); closeFindBar(); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeFindBar(); }
 });
 document.addEventListener('keydown', e => {
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === 'f' || e.key === 'F' || e.key === 'h' || e.key === 'H')) {
@@ -2851,200 +2887,222 @@ Put a backslash before a symbol to show it literally: \\*not italic\\*, \\# not 
 
 *That is everything MarkChrome supports. Delete this sample any time with **New**, or keep it as a cheat sheet.*
 
+
 ---
 
+آپ **MarkChrome** میں براہِ راست پیسٹ کرنے کے لیے مکمل ٹیسٹ دستاویز ذیل میں دیکھ سکتے ہیں۔ اس میں YAML فرنٹ میٹر سے لے کر ہیڈنگز، ٹیکسٹ اسٹائلز، لنکس، تصاویر، فہرستوں، اقتباسات، کوڈ بلاکس، ٹیبلز، KaTeX ریاضی، Mermaid ڈایاگرامز، شارٹ کوڈز اور اسکیپنگ تک **ہر قابلِ جانچ مارک ڈاؤن خصوصیت** اردو نمونے کے ساتھ شامل کی گئی ہے:
 
-# مارک ڈاؤن کی اردو نمائش
+\`\`\`yaml
+---
+title: مارک کروم (MarkChrome) جامع اردو ٹیسٹ دستاویز
+author: امیر علی طیب
+tags: [urdu, markdown, wysiwyg, mermaid, katex, gfm]
+---
+\`\`\`
 
-انگریزی نمائش کے بعد یہی مثالیں اردو میں بھی پیش کی گئی ہیں۔ یہاں بھی متن کو براہِ راست منتخب کرکے تبدیل کریں، دونوں ایڈیٹر موڈز آزمائیں، اور ہر حصے کو بطورِ عملی نمونہ استعمال کریں۔ اردو متن خودکار طور پر دائیں سے بائیں اور نستعلیق انداز میں دکھایا جاتا ہے، جبکہ انگریزی کوڈ اور روابط اپنی معمول کی سمت برقرار رکھتے ہیں۔
+# 1. سرخیاں (Headings — H1 سے H6 تک)
 
-## ۱۔ عنوانات کی تمام سطحیں
+# سرخی اول (H1) — بنیادی عنوان
+## سرخی دوم (H2) — ذیلی باب
+### سرخی سوم (H3) — حصہ
+#### سرخی چہارم (H4) — ذیلی حصہ
+##### سرخی پنجم (H5) — تفصیل
+###### سرخی ششم (H6) — ننھی سرخی
 
-# عنوان اول
-## عنوان دوم
-### عنوان سوم
-#### عنوان چہارم
-##### عنوان پنجم
-###### عنوان ششم
+---
 
-## ۲۔ متن کی آرائش اور پیراگراف
+# 2. ٹیکسٹ اسٹائلز اور سطر کی شکست (Text Styles & Line Breaks)
 
-اس جملے میں **موٹا متن**، *ترچھا متن*، ***موٹا اور ترچھا متن***، ~~کاٹا ہوا متن~~، ==نمایاں کیا ہوا متن== اور \`ان لائن کوڈ\` شامل ہیں۔
+اس جملے میں **موٹا متن (Bold)**، *ترچھا متن (Italic)*، ***موٹا اور ترچھا متن***، ~~خط کشیدہ متن (Strikethrough)~~، ==نمایاں شدہ متن (Highlight)==، اور \`ان لائن کوڈ\` شامل ہے۔
 
-یہ ایک ہی پیراگراف کے اندر پہلی سطر ہے۔
-یہ اگلی سطر ہے، جسے لائن بریک کے ذریعے الگ دکھایا گیا ہے۔
+یہ پہلی سطر ہے اور یہ اگلی سطر ہے؛
+مارک کروم میں سطر کے اندر وقفہ یا بریک اپنی الگ سطر پر نظر آتا ہے۔
 
-اردو اور English ایک ہی پیراگراف میں ساتھ استعمال کیے جا سکتے ہیں۔ مثال کے طور پر MarkChrome ایک **Markdown Editor** ہے۔
+---
 
-## ۳۔ روابط اور تصاویر
+# 3. روابط اور تصاویر (Links & Images)
 
-- عام رابطہ: [مارک کروم کا GitHub صفحہ](https://github.com/aatayyab/MarkChrome)
-- وضاحتی عنوان والا رابطہ: [آن لائن ایڈیٹر](https://aatayyab.github.io/MarkChrome/ "میزبان ایڈیٹر کھولیں")
-- حوالہ جاتی رابطہ: [مارک ڈاؤن رہنما][urdu-guide]
-- خودکار رابطہ: <https://aatayyab.github.io/MarkChrome/>
+- سادہ لنک: [مارک کروم گٹ ہب ریپوزٹری](https://github.com/aatayyab/MarkChrome)
+- ٹول ٹپ کے ساتھ لنک: [لائیو ایڈیٹر کھولیں](https://aatayyab.github.io/MarkChrome/ "براؤزر میں ایڈیٹر کھولیں")
+- حوالہ جاتی لنک: [مارک ڈاؤن گائیڈ][urdu-guide]
+- خودکار لنک: <https://aatayyab.github.io/MarkChrome/>
 
-[urdu-guide]: https://www.markdownguide.org "مارک ڈاؤن کی رہنمائی"
+[urdu-guide]: https://www.markdownguide.org "مارک ڈاؤن کی مکمل رہنمائی"
 
-![مارک کروم کا نمونہ](data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPSczMjAnIGhlaWdodD0nOTAnIHZpZXdCb3g9JzAgMCAzMjAgOTAnPjxyZWN0IHdpZHRoPSczMjAnIGhlaWdodD0nOTAnIHJ4PScxNCcgZmlsbD0nIzBiNjZkOCcvPjx0ZXh0IHg9JzE2MCcgeT0nNTcnIGZvbnQtZmFtaWx5PSdBcmlhbCcgZm9udC1zaXplPSczMCcgZm9udC13ZWlnaHQ9JzcwMCcgZmlsbD0nd2hpdGUnIHRleHQtYW5jaG9yPSdtaWRkbGUnPk1hcmtDaHJvbWU8L3RleHQ+PC9zdmc+)
+![مارک کروم اردو بینر](data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPSczNjAnIGhlaWdodD0nOTAnIHZpZXdCb3g9JzAgMCAzNjAgOTAnPjxyZWN0IHdpZHRoPSczNjAnIGhlaWdodD0nOTAnIHJ4PScxMicgZmlsbD0nIzFlMjMzMCcvPjx0ZXh0IHg9JzE4MCcgeT0nNTUnIGZvbnQtZmFtaWx5PSdBcmlhbCcgZm9udC1zaXplPScyNCcgZm9udC13ZWlnaHQ9JzcwMCcgZmlsbD0nIzRmOGVmNycgdGV4dC1hbmNob3I9J21pZGRsZSc+TWFya0Nocm9tZSBVcmR1IFRlc3Q8L3RleHQ+PC9zdmc+)
 
-## ۴۔ فہرستیں
+---
 
-**بلٹ والی فہرست**
+# 4. فہرستیں (Lists: Bulleted, Numbered, Task & Mixed RTL/LTR)
 
-- پہلا نکتہ
-- دوسرا نکتہ
-  - ذیلی نکتہ
-  - ایک اور ذیلی نکتہ
-    - تیسری سطح کا نکتہ
-- تیسرا نکتہ
+## بلٹ فہرست (Bulleted List)
 
-**ترتیب وار فہرست**
+- پہلی اردو شے
+- دوسری اردو شے
+  - اندرونی ذیلی شے الف
+  - اندرونی ذیلی شے ب
+    - تیسری سطح کی ذیلی شے
+- تیسری اردو شے
 
-1. ایڈیٹر کھولیں
-2. اپنا متن لکھیں
-   1. ٹول بار استعمال کریں
-   2. یا Markdown خود لکھیں
-3. اپنی فائل محفوظ کریں
+## مخلوط اردو اور انگریزی فہرست (RTL / LTR Test)
 
-**کام کی فہرست**
+- پہلا اردو نکتہ
+- Second item in English
+- تیسرا اردو نکتہ
 
-- [x] کوئی انسٹالیشن درکار نہیں
-- [x] MarkChrome کھول لیا
-- [ ] اپنی پہلی دستاویز لکھیں
-- [ ] اسے PDF میں برآمد کریں
+## نمبر والی فہرست (Numbered List)
 
-## ۵۔ اقتباسات
+1. ایڈیٹر کھولیں اور اردو متن لکھیں
+2. ٹول بار یا مارک ڈاؤن علامات استعمال کریں
+   1. ذیلی مرحلہ اول
+   2. ذیلی مرحلہ دوم
+3. فائل محفوظ کریں یا ایچ ٹی ایم ایل / پی ڈی ایف برآمد کریں
 
-> **مشورہ:** کسی بھی \`.md\` یا \`.txt\` فائل کو کھولنے کے لیے اسے ایپ کی ونڈو پر کھینچ کر چھوڑ دیں۔
+## چیک لسٹ / ٹاسک لسٹ (Task List)
+
+- [x] ہیڈنگز اور ٹیکسٹ فارمیٹنگ جانچ لی گئی
+- [x] جدول، ریاضی اور ڈایاگرام کا معائنہ کیا گیا
+- [ ] فائنل دستاویز بطور پی ڈی ایف محفوظ کرنی ہے
+- [ ] ریچ ٹیکسٹ کاپی کر کے ورڈ میں پیسٹ کرنا ہے
+
+---
+
+# 5. اقتباسات (Blockquotes)
+
+> **مشورہ:** کسی بھی \`.md\` یا \`.txt\` فائل کو براہِ راست ونڈو پر کھینچ کر لائیں تو وہ فوراً کھل جاتی ہے۔
 >
-> > اقتباس کے اندر بھی ایک اور اقتباس شامل کیا جا سکتا ہے۔
+> > اندرونی اقتباس (Nested Blockquote) بھی یہاں درست انداز میں رینڈر ہوتا ہے۔
 
-## ۶۔ کوڈ اور پروگرامنگ مثالیں
+---
 
-ان لائن کوڈ کی مثال: \`const answer = 42;\`۔ کوڈ بلاکس میں زبان کے مطابق رنگ اور **Copy** بٹن دستیاب ہوتا ہے۔
+# 6. کوڈ بلاکس اور سنٹیکس ہائی لائٹنگ (Code Blocks & Copy Button)
+
+ان لائن کوڈ کی مثال: \`const greeting = "السلام علیکم";\` یا بیک ٹک والا کوڈ \`\`\`\` \`\`code with \`backtick\` inside\`\` \`\`\`\`۔
 
 \`\`\`javascript
-// صارف کو خوش آمدید کہیں
-function greet(name) {
-  const message = \`Hello, \${name}!\`;
-  console.log(message);
-  return message.length;
+// اردو پیغام پرنٹ کرنے کا جاوا اسکرپٹ فنکشن
+function welcomeMessage(userName) {
+  const msg = \`خوش آمدید، \${userName}!\`;
+  console.log(msg);
+  return msg.length;
 }
+
+welcomeMessage("عامر");
+
 \`\`\`
 
 \`\`\`python
-def fibonacci(n):
+# سادہ فبوناشی جنریٹر
+def fibonacci_urdu(limit):
     a, b = 0, 1
-    for _ in range(n):
+    for _ in range(limit):
         yield a
         a, b = b, a + b
 
-print(list(fibonacci(10)))
+print(list(fibonacci_urdu(8)))
+
 \`\`\`
 
 \`\`\`json
 {
-  "name": "MarkChrome",
+  "app": "MarkChrome",
   "version": "3.0",
-  "features": ["wysiwyg", "mermaid", "katex"]
+  "language": "ur",
+  "features": ["wysiwyg", "mermaid", "katex", "tables"]
 }
+
 \`\`\`
 
 \`\`\`bash
-git add .
-git commit -m "Release 3.0"
-git push origin main
+git status
+git add index.html
+git commit -m "Add Urdu Markdown test suite"
+
 \`\`\`
-
-## ۷۔ جدولیں اور کالم کی ترتیب
-
-| خصوصیت | موڈ | شارٹ کٹ |
-| :--- | :---: | ---: |
-| فائل محفوظ کریں | دونوں | Ctrl+S |
-| رابطہ شامل کریں | دونوں | Ctrl+K |
-| تلاش اور تبدیلی | دونوں | Ctrl+F |
-| Zen موڈ بند کریں | دونوں | Esc |
-
-جدول کے کالم بائیں، درمیان یا دائیں جانب رکھے جا سکتے ہیں۔ اس کے لیے تقسیم والی سطر میں \`:---\`، \`:---:\` اور \`---:\` استعمال کریں۔
-
-## ۸۔ افقی لکیر
-
-تین ڈیش اپنی الگ سطر میں لکھنے سے افقی لکیر بنتی ہے:
 
 ---
 
-## ۹۔ ریاضیاتی فارمولے — KaTeX
+# 7. جداول / ٹیبلز (GFM Tables & Column Alignment)
 
-فارمولہ جملے کے اندر بھی لکھا جا سکتا ہے: مشہور مساوات $E = mc^2$، یا دائرے کا رقبہ $A = \pi r^2$۔
+بائیں، درمیانی اور دائیں سیدھ (Alignment) جانچنے کے لیے جدول:
 
-بلاک فارمولہ الگ سطر میں دکھایا جاتا ہے:
+| خصوصیت (Feature) | موڈ (Mode) | شارٹ کٹ / نشان |
+| --- | --- | --- |
+| فائل محفوظ کرنا | دونوں | \`Ctrl+S\` |
+| ربط داخل کرنا | دونوں | \`Ctrl+K\` |
+| تلاش اور تبدیلی | دونوں | \`Ctrl+F\` |
+| زین موڈ سے اخراج | دونوں | \`Esc\` |
 
-$$x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}$$
+---
 
-$$\sum_{i=1}^{n} i = \frac{n(n+1)}{2}$$
+# 8. افقی لکیریں (Horizontal Rules)
 
-اگر قیمت یا رقم میں ڈالر کا نشان لکھنا ہو تو اسے کوڈ میں رکھیں، مثلاً \`$5\` یا \`$19.99\`، تاکہ اسے ریاضیاتی فارمولا نہ سمجھا جائے۔
+تین ڈیشز (\`---\`) سے الگ سیکشن کی لکیر بنتی ہے:
 
-## ۱۰۔ خاکے اور فلوچارٹس — Mermaid
+---
 
-**فلوچارٹ کی مثال:**
+# 9. ریاضی کے فارمولے (KaTeX Math Typesetting)
+
+جملے کے اندر ان لائن فارمولہ: مشہور مساوات $E = mc^2$ یا دائرے کا رقبہ $A = \\pi r^2$۔
+
+الگ سطر پر ڈسپلے فارمولے:
+
+$$x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$$
+
+$$\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}$$
+
+اگر ڈالر کی علامت قیمت کے طور پر لکھنی ہو تو کوڈ میں لکھیں جیسے \`$25\` یا \`$99.00\` تاکہ وہ ریاضی کا فارمولہ نہ بنے۔
+
+---
+
+# 10. ڈایاگرامز (Mermaid.js Diagrams)
+
+## فلو چارٹ (Flowchart)
 
 \`\`\`mermaid
 graph TD
-    A[مارک ڈاؤن لکھیں] --> B{کون سا موڈ؟}
-    B -->|بصری| C[صفحے پر ترمیم کریں]
-    B -->|سورس| D[بائیں پینل میں ترمیم کریں]
-    C --> E[محفوظ یا برآمد کریں]
+    A[اردو مارک ڈاؤن لکھیں] --> B{کون سا موڈ استعمال کریں؟}
+    B -->|Visual WYSIWYG| C[صفحے پر براہِ راست ترمیم]
+    B -->|Source Editor| D[بائیں پین میں کوڈ لکھیں]
+    C --> E[محفوظ یا ایکسپورٹ کریں]
     D --> E
+
 \`\`\`
 
-**سیکوئنس ڈایاگرام کی مثال:**
+## سیکونس ڈایاگرام (Sequence Diagram)
 
 \`\`\`mermaid
 sequenceDiagram
     participant U as صارف
-    participant M as MarkChrome
-    U->>M: مارک ڈاؤن لکھیں
-    M-->>U: فوری پیش نظارہ
-    U->>M: PDF برآمد کریں
-    M-->>U: دستاویز تیار
+    participant M as مارک کروم
+    U->>M: اردو متن درج کریں
+    M-->>U: لائیو پیش نظارہ دکھائیں
+    U->>M: ایچ ٹی ایم ایل یا پی ڈی ایف برآمد کریں
+    M-->>U: تیار شدہ دستاویز فراہم کریں
+
 \`\`\`
-
-## ۱۱۔ YAML فرنٹ میٹر اور دستاویز کی معلومات
-
-اس دستاویز کے بالکل آغاز میں دو \`---\` لائنوں کے درمیان YAML فرنٹ میٹر موجود ہے۔ اس میں عنوان، مصنف اور ٹیگز جیسی معلومات رکھی جاتی ہیں۔ MarkChrome اسے الگ میٹا ڈیٹا باکس میں دکھاتا ہے۔ یہ طریقہ Hugo، Jekyll اور MkDocs جیسے Static Site Generators کے لیے مفید ہے۔
-
-## ۱۲۔ شارٹ کٹس، فوری کمانڈز اور ایڈیٹر کی سہولتیں
-
-- سورس ایڈیٹر میں \`//date\` لکھ کر Space دبائیں تو موجودہ تاریخ اور وقت شامل ہو جاتے ہیں۔
-- سورس ایڈیٹر میں \`//table\` لکھ کر Space دبائیں تو ابتدائی جدول شامل ہو جاتا ہے۔
-- **Ctrl+S** فائل محفوظ کرنے کے لیے۔
-- **Ctrl+B** موٹا متن، **Ctrl+I** ترچھا متن، **Ctrl+K** رابطہ شامل کرنے کے لیے۔
-- **Ctrl+F** تلاش اور تبدیلی کے لیے۔
-- **Esc** Zen موڈ سے باہر آنے کے لیے۔
-- خاکہ (Outline) عنوانات کے درمیان فوری نقل و حرکت دیتا ہے۔
-- تین تھیمز، خودکار ڈرافٹ بحالی، فائل کھولنے/محفوظ کرنے، اور ڈریگ اینڈ ڈراپ کی سہولت بھی دستیاب ہے۔
-- اسکرین شاٹ کو براہِ راست پیسٹ کیا جا سکتا ہے؛ بصری ایڈیٹر میں پیسٹ کیے گئے متن کی بنیادی فارمیٹنگ بھی برقرار رکھی جاتی ہے۔
-
-## ۱۳۔ خاص علامات کو بعینہٖ دکھانا
-
-کسی Markdown علامت سے پہلے بیک سلیش لگائیں تو وہ فارمیٹنگ کے بجائے عام حرف کے طور پر دکھائی دیتی ہے: \*یہ ترچھا نہیں ہے\*، \# یہ عنوان نہیں، اور \[یہ رابطہ نہیں\]۔
-
-## ۱۴۔ MarkChrome کے دونوں ایڈیٹر موڈز
-
-- **Visual Editor (WYSIWYG):** پہلے سے منتخب موڈ۔ پیش نظارہ میں براہِ راست کلک کرکے لکھیں اور فارمیٹ کریں؛ تبدیلیاں Markdown سورس میں واپس منتقل ہوتی ہیں۔
-- **Markdown Workspace:** سورس اور لائیو پیش نظارہ ساتھ دکھاتا ہے۔ یہاں Mermaid خاکے، KaTeX فارمولے اور Markdown سورس کی براہِ راست ترمیم آزمائیں۔
-- ٹول بار سے H1، H2، H3، بولڈ، اٹالک، اسٹرائیک تھرو، ہائی لائٹ، لنک، تصویر، فہرست، ٹاسک، جدول، اقتباس، افقی لکیر اور کوڈ داخل کریں۔
-- Markdown کی جانچ (Validate)، نیا ڈاکیومنٹ، فائل کھولنا، محفوظ کرنا، Save As، Rich Text نقل کرنا، HTML اور PDF برآمد کرنا بھی دستیاب ہے۔
-- Zen موڈ غیر ضروری انٹرفیس چھپا دیتا ہے؛ دوبارہ ظاہر کرنے کے لیے Esc یا Exit Zen استعمال کریں۔
-- تلاش، اگلا/پچھلا نتیجہ، ایک نتیجہ تبدیل کرنا، تمام نتائج تبدیل کرنا اور Match Case بھی آزمائیں۔
 
 ---
 
-*یہ اردو نمائش MarkChrome کی معاون Markdown خصوصیات اور ایڈیٹر کے اہم عملی افعال کا نمونہ ہے۔ اسے بطورِ رہنما محفوظ رکھیں یا **New** کے ذریعے کسی بھی وقت حذف کر دیں۔*
+# 11. شارٹ کوڈز اور اسکیپنگ (Shortcodes & Escaping)
+
+* سورس ایڈیٹر میں \`//date\` لکھ کر اسپیس دبائیں تو موجودہ تاریخ و وقت خودکار درج ہو جاتا ہے۔
+
+
+* سورس ایڈیٹر میں \`//table\` لکھ کر اسپیس دبائیں تو ابتدائی جدول آ جاتا ہے۔
+
+
+* بیک سلیش (\`\\\`) کے ذریعے علامات کو اصل شکل میں دکھایا جا سکتا ہے: *ترچھا نہیں*، # سرخی نہیں، اور 
 
 
 
+
+### جانچنے کے لیے چند عملی ہدایات
+1. **مواد پیسٹ کریں:** اوپر دیا گیا مکمل کوڈ کاپی کر کے MarkChrome کے ایڈیٹر یا ویژول ایڈیٹر میں پیسٹ کریں۔
+2. **موڈ بدلیں:** ٹاپ بار سے **Visual Editor (WYSIWYG)** اور **Markdown Workspace** کے درمیان سوئچ کر کے دیکھیں کہ دونوں طرف ترمیم کیسے ہم آہنگ ہوتی ہے۔
+3. **ٹولز آزمائیں:** بائیں جانب **Outline** کھولیں، \`Ctrl+F\` سے اردو لفظ تلاش یا تبدیل کریں، **Validate** بٹن سے دستاویز کی جانچ کریں، اور **Export HTML / Export PDF / Copy Rich Text** آزمائیں۔
+
+---
 `;
 
 const savedDraft = localStorage.getItem('markchrome_draft');
