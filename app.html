@@ -612,6 +612,41 @@
         #editor::-webkit-scrollbar, #preview::-webkit-scrollbar, #toc-list::-webkit-scrollbar { width: 5px; }
         #editor::-webkit-scrollbar-track, #preview::-webkit-scrollbar-track, #toc-list::-webkit-scrollbar-track { background: transparent; }
         #editor::-webkit-scrollbar-thumb, #preview::-webkit-scrollbar-thumb, #toc-list::-webkit-scrollbar-thumb { background: #3a4458; border-radius: 4px; }
+
+        /* ─── URDU / NASTALIQ TYPOGRAPHY ───────────────────────────
+           'MC Nastaliq' only covers Arabic-script characters (unicode-range),
+           so English text keeps its normal fonts. */
+        @font-face {
+            font-family: 'MC Nastaliq';
+            font-style: normal;
+            font-weight: 400;
+            font-display: swap;
+            /* 1) the real Noori Nastaleeq if it is installed, 2) otherwise the free Noto Nastaliq Urdu */
+            src: local('Jameel Noori Nastaleeq'), local('JameelNooriNastaleeq'), local('Noori Nastaleeq'),
+                 url('https://cdn.jsdelivr.net/npm/@fontsource/noto-nastaliq-urdu@5.3.1/files/noto-nastaliq-urdu-arabic-400-normal.woff2') format('woff2');
+            unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F;
+            size-adjust: 110%;
+        }
+        @font-face {
+            font-family: 'MC Nastaliq';
+            font-style: normal;
+            font-weight: 700;
+            font-display: swap;
+            /* 1) the real Noori Nastaleeq if it is installed, 2) otherwise the free Noto Nastaliq Urdu */
+            src: local('Jameel Noori Nastaleeq'), local('JameelNooriNastaleeq'), local('Noori Nastaleeq'),
+                 url('https://cdn.jsdelivr.net/npm/@fontsource/noto-nastaliq-urdu@5.3.1/files/noto-nastaliq-urdu-arabic-700-normal.woff2') format('woff2');
+            unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F;
+            size-adjust: 110%;
+        }
+
+        #editor  { font-family: 'MC Nastaliq', 'Fira Code', 'Cascadia Code', 'Courier New', monospace; unicode-bidi: plaintext; }
+        #preview { font-family: 'MC Nastaliq', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+        #editor.urdu-doc { line-height: 2.4; font-size: 15px; }
+        #preview .mc-urdu { line-height: 2.4; }
+        #preview h1.mc-urdu, #preview h2.mc-urdu, #preview h3.mc-urdu,
+        #preview h4.mc-urdu, #preview h5.mc-urdu, #preview h6.mc-urdu { line-height: 2.1; }
+        #preview th.mc-urdu, #preview td.mc-urdu { text-align: start; }
+        #preview .mc-rtl { padding-inline-start: 1.6em; }
     </style>
 </head>
 <body>
@@ -1166,6 +1201,7 @@ function updatePreviewAndPostProcess() {
     preview.innerHTML = renderMarkdown(editor.value);
     generateOutlineTOC();
     preview.querySelectorAll('.front-matter-box').forEach(b => b.setAttribute('contenteditable', 'false'));
+    if (typeof tagUrduBlocks === 'function') { tagUrduBlocks(); updateUrduEditorMode(); }
 
     if (window.mermaid) {
         try {
@@ -1865,6 +1901,193 @@ function closeValidatorModal() {
 }
 
 /* ─────────────────────────────────────────────────────────────────
+   URDU / NASTALIQ SUPPORT
+   Gives Urdu paragraphs room for tall Nastaliq letters and the right text direction.
+───────────────────────────────────────────────────────────────── */
+const URDU_TEST = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+const URDU_ALL  = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/g;
+
+function tagUrduBlocks() {
+    const want = new Map();                       // element -> { dir, cls }
+    // blocks that hold text directly -> roomy line spacing + automatic direction
+    preview.querySelectorAll('p, li, h1, h2, h3, h4, h5, h6, td, th').forEach(el => {
+        let own = '';
+        el.childNodes.forEach(n => { if (n.nodeName !== 'UL' && n.nodeName !== 'OL') own += n.textContent; });
+        if (URDU_TEST.test(own)) want.set(el, { dir: 'auto', cls: 'mc-urdu' });
+    });
+    // lists and quotes: put bullets / numbers / quote bars on the side the text starts on
+    preview.querySelectorAll('ul, ol, blockquote').forEach(el => {
+        const t = el.textContent;
+        if (!URDU_TEST.test(t)) return;
+        const first = t.match(/[A-Za-z\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/);
+        want.set(el, { dir: first && URDU_TEST.test(first[0]) ? 'rtl' : 'ltr', cls: 'mc-rtl' });
+        Array.from(el.children).forEach(c => {      // keep English items in a mixed list left-to-right
+            if ((c.nodeName === 'LI' || c.nodeName === 'P') && !want.has(c)) want.set(c, { dir: 'auto', cls: '' });
+        });
+    });
+    want.forEach((v, el) => {
+        if (el.getAttribute('dir') !== v.dir) el.setAttribute('dir', v.dir);
+        el.setAttribute('data-mc', '1');
+        ['mc-urdu', 'mc-rtl'].forEach(c => { if (c !== v.cls) el.classList.remove(c); });
+        if (v.cls && !el.classList.contains(v.cls)) el.classList.add(v.cls);
+    });
+    preview.querySelectorAll('[data-mc]').forEach(el => {     // undo for blocks that are no longer Urdu
+        if (want.has(el)) return;
+        el.removeAttribute('data-mc');
+        el.removeAttribute('dir');
+        el.classList.remove('mc-urdu', 'mc-rtl');
+        if (!el.getAttribute('class')) el.removeAttribute('class');
+    });
+}
+
+function updateUrduEditorMode() {
+    const v = editor.value;
+    const urdu  = (v.match(URDU_ALL) || []).length;
+    const latin = (v.match(/[A-Za-z]/g) || []).length;
+    editor.classList.toggle('urdu-doc', urdu > 0 && urdu >= latin * 0.4);
+}
+
+let urduRaf = 0;
+function scheduleUrdu() {
+    cancelAnimationFrame(urduRaf);
+    urduRaf = requestAnimationFrame(() => { tagUrduBlocks(); updateUrduEditorMode(); });
+}
+editor.addEventListener('input', scheduleUrdu);
+preview.addEventListener('input', scheduleUrdu);
+
+/* ─────────────────────────────────────────────────────────────────
+   PASTING INTO THE VISUAL EDITOR
+   Keeps the structure of pasted text (headings, bold, lists, tables, links, images)
+   but drops the fonts, sizes, colours and spacing that came with it.
+───────────────────────────────────────────────────────────────── */
+function cleanPastedHtml(html) {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const ALLOWED = new Set(['P', 'BR', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'UL', 'OL', 'LI', 'STRONG', 'EM', 'DEL',
+        'CODE', 'PRE', 'BLOCKQUOTE', 'A', 'IMG', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TH', 'TD', 'HR', 'SUP', 'SUB', 'MARK']);
+    const ALIAS = { B: 'STRONG', I: 'EM', S: 'DEL', STRIKE: 'DEL' };
+    const DROP = new Set(['SCRIPT', 'STYLE', 'HEAD', 'META', 'TITLE', 'LINK', 'SVG', 'IFRAME', 'OBJECT', 'EMBED',
+        'NOSCRIPT', 'TEMPLATE', 'BUTTON', 'INPUT', 'SELECT', 'TEXTAREA', 'FORM', 'CANVAS', 'VIDEO', 'AUDIO']);
+    const BLOCKY = 'p,ul,ol,h1,h2,h3,h4,h5,h6,table,pre,blockquote,div,hr';
+    const NO_TEXT_PARENTS = new Set(['UL', 'OL', 'TABLE', 'THEAD', 'TBODY', 'TR']);
+
+    const safeUrl = (u, isImg) => {
+        u = (u || '').trim();
+        if (/^(https?:|mailto:|tel:|#|\/|\.\/|\.\.\/)/i.test(u)) return u;
+        if (isImg && /^data:image\/(png|jpe?g|gif|webp|svg\+xml);/i.test(u)) return u;
+        if (/^[\w.-]+(\/|$)/.test(u) && !/^[a-z][a-z0-9+.-]*:/i.test(u)) return u;   // relative path
+        return '';
+    };
+
+    const out = document.createElement('div');
+
+    function emit(node, parent, inPre) {
+        node.childNodes.forEach(child => {
+            if (child.nodeType === 3) {
+                let t = child.nodeValue;
+                if (!inPre) {
+                    if (NO_TEXT_PARENTS.has(parent.nodeName) && !t.trim()) return;
+                    t = t.replace(/[ \t\r\n\f]+/g, ' ');
+                    if (parent === out && !t.trim()) return;
+                }
+                parent.appendChild(document.createTextNode(t));
+                return;
+            }
+            if (child.nodeType !== 1) return;
+            let tag = child.nodeName;
+            if (DROP.has(tag)) return;
+            const st = child.style || {};
+
+            // Google Docs wraps the whole selection in <b style="font-weight:normal">
+            if ((tag === 'B' || tag === 'STRONG') && /^(normal|400)$/.test(st.fontWeight || '')) { emit(child, parent, inPre); return; }
+            if (ALIAS[tag]) tag = ALIAS[tag];
+            // a <div> that only holds text is really a paragraph
+            if (tag === 'DIV') tag = child.querySelector(BLOCKY) ? 'DIV' : 'P';
+
+            let host = parent;
+            if (ALLOWED.has(tag)) {
+                const el = document.createElement(tag.toLowerCase());
+                if (tag === 'A') {
+                    const h = safeUrl(child.getAttribute('href'), false);
+                    if (h) el.setAttribute('href', h);
+                    if (child.getAttribute('title')) el.setAttribute('title', child.getAttribute('title'));
+                } else if (tag === 'IMG') {
+                    const s = safeUrl(child.getAttribute('src'), true);
+                    if (!s) return;
+                    el.setAttribute('src', s);
+                    el.setAttribute('alt', child.getAttribute('alt') || '');
+                    if (child.getAttribute('title')) el.setAttribute('title', child.getAttribute('title'));
+                } else if (tag === 'TH' || tag === 'TD') {
+                    const al = (child.getAttribute('align') || st.textAlign || '').toLowerCase();
+                    if (/^(left|center|right)$/.test(al)) el.setAttribute('align', al);
+                }
+                parent.appendChild(el);
+                host = el;
+            }
+            // bold / italic / strikethrough that a site expressed with inline styles
+            if (tag !== 'STRONG' && tag !== 'EM' && tag !== 'DEL') {
+                const w = st.fontWeight || '';
+                const deco = st.textDecorationLine || st.textDecoration || '';
+                const wrapIn = name => { const n = document.createElement(name); host.appendChild(n); host = n; };
+                if (w === 'bold' || w === 'bolder' || parseInt(w, 10) >= 600) wrapIn('strong');
+                if (st.fontStyle === 'italic') wrapIn('em');
+                if (/line-through/.test(deco)) wrapIn('del');
+            }
+            if (tag === 'IMG' || tag === 'BR' || tag === 'HR') return;
+            emit(child, host, inPre || tag === 'PRE');
+        });
+    }
+    emit(doc.body, out, false);
+
+    out.querySelectorAll('p').forEach(p => {                  // drop empty paragraphs
+        if (!p.textContent.trim() && !p.querySelector('img, br')) p.remove();
+    });
+    return out.innerHTML.trim();
+}
+
+function insertPastedHtml(html) {
+    document.execCommand('insertHTML', false, html);
+    syncPreviewToEditor();
+}
+
+preview.addEventListener('paste', e => {
+    if (!isWysiwygMode) return;
+    const cd = e.clipboardData;
+    if (!cd) return;
+    const html = cd.getData('text/html');
+    const text = cd.getData('text/plain');
+
+    // a screenshot / image with no text -> embed it
+    if (!html && !text) {
+        for (const item of cd.items) {
+            if (item.type.indexOf('image') !== -1) {
+                e.preventDefault();
+                const reader = new FileReader();
+                reader.onload = ev => {
+                    const img = document.createElement('img');
+                    img.src = ev.target.result;
+                    img.alt = 'Pasted Image';
+                    insertPastedHtml(img.outerHTML);
+                    showToast('🖼️ Clipboard image embedded');
+                };
+                reader.readAsDataURL(item.getAsFile());
+                return;
+            }
+        }
+        return;
+    }
+    // content copied from MarkChrome itself (diagrams, formulas): let the browser keep it as is
+    if (html && /katex|mermaid/i.test(html)) return;
+
+    e.preventDefault();
+    if (html) {
+        const clean = cleanPastedHtml(html);
+        if (clean) { insertPastedHtml(clean); return; }
+    }
+    // plain text (or nothing usable): treat it as Markdown so lists, headings and **bold** come through
+    if (text) insertPastedHtml(safeParseMarkdown(text).trim());
+});
+
+/* ─────────────────────────────────────────────────────────────────
    FIND & REPLACE  (works in both Visual Editor and Markdown Workspace)
 ───────────────────────────────────────────────────────────────── */
 let findMatches = [];   // Visual Editor: DOM Ranges.  Markdown Workspace: text offsets
@@ -2364,6 +2587,33 @@ blockquote { border-left: 4px solid #4f8ef7; margin: 1em 0; padding: 8px 16px; b
 table { width: 100%; border-collapse: collapse; margin: 1em 0; }
 th, td { border: 1px solid #d8dde8; padding: 8px 12px; text-align: left; }
 th { background: #f4f6fb; }
+@font-face {
+font-family: 'MC Nastaliq';
+font-style: normal;
+font-weight: 400;
+font-display: swap;
+/* 1) the real Noori Nastaleeq if it is installed, 2) otherwise the free Noto Nastaliq Urdu */
+src: local('Jameel Noori Nastaleeq'), local('JameelNooriNastaleeq'), local('Noori Nastaleeq'),
+ url('https://cdn.jsdelivr.net/npm/@fontsource/noto-nastaliq-urdu@5.3.1/files/noto-nastaliq-urdu-arabic-400-normal.woff2') format('woff2');
+unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F;
+size-adjust: 110%;
+}
+@font-face {
+font-family: 'MC Nastaliq';
+font-style: normal;
+font-weight: 700;
+font-display: swap;
+/* 1) the real Noori Nastaleeq if it is installed, 2) otherwise the free Noto Nastaliq Urdu */
+src: local('Jameel Noori Nastaleeq'), local('JameelNooriNastaleeq'), local('Noori Nastaleeq'),
+ url('https://cdn.jsdelivr.net/npm/@fontsource/noto-nastaliq-urdu@5.3.1/files/noto-nastaliq-urdu-arabic-700-normal.woff2') format('woff2');
+unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F;
+size-adjust: 110%;
+}
+body { font-family: 'MC Nastaliq', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+.mc-urdu { line-height: 2.4; }
+h1.mc-urdu, h2.mc-urdu, h3.mc-urdu { line-height: 2.1; }
+th.mc-urdu, td.mc-urdu { text-align: start; }
+.mc-rtl { padding-inline-start: 1.6em; }
 </style>
 </head>
 <body>
@@ -2600,6 +2850,201 @@ Put a backslash before a symbol to show it literally: \\*not italic\\*, \\# not 
 ---
 
 *That is everything MarkChrome supports. Delete this sample any time with **New**, or keep it as a cheat sheet.*
+
+---
+
+
+# مارک ڈاؤن کی اردو نمائش
+
+انگریزی نمائش کے بعد یہی مثالیں اردو میں بھی پیش کی گئی ہیں۔ یہاں بھی متن کو براہِ راست منتخب کرکے تبدیل کریں، دونوں ایڈیٹر موڈز آزمائیں، اور ہر حصے کو بطورِ عملی نمونہ استعمال کریں۔ اردو متن خودکار طور پر دائیں سے بائیں اور نستعلیق انداز میں دکھایا جاتا ہے، جبکہ انگریزی کوڈ اور روابط اپنی معمول کی سمت برقرار رکھتے ہیں۔
+
+## ۱۔ عنوانات کی تمام سطحیں
+
+# عنوان اول
+## عنوان دوم
+### عنوان سوم
+#### عنوان چہارم
+##### عنوان پنجم
+###### عنوان ششم
+
+## ۲۔ متن کی آرائش اور پیراگراف
+
+اس جملے میں **موٹا متن**، *ترچھا متن*، ***موٹا اور ترچھا متن***، ~~کاٹا ہوا متن~~، ==نمایاں کیا ہوا متن== اور \`ان لائن کوڈ\` شامل ہیں۔
+
+یہ ایک ہی پیراگراف کے اندر پہلی سطر ہے۔
+یہ اگلی سطر ہے، جسے لائن بریک کے ذریعے الگ دکھایا گیا ہے۔
+
+اردو اور English ایک ہی پیراگراف میں ساتھ استعمال کیے جا سکتے ہیں۔ مثال کے طور پر MarkChrome ایک **Markdown Editor** ہے۔
+
+## ۳۔ روابط اور تصاویر
+
+- عام رابطہ: [مارک کروم کا GitHub صفحہ](https://github.com/aatayyab/MarkChrome)
+- وضاحتی عنوان والا رابطہ: [آن لائن ایڈیٹر](https://aatayyab.github.io/MarkChrome/ "میزبان ایڈیٹر کھولیں")
+- حوالہ جاتی رابطہ: [مارک ڈاؤن رہنما][urdu-guide]
+- خودکار رابطہ: <https://aatayyab.github.io/MarkChrome/>
+
+[urdu-guide]: https://www.markdownguide.org "مارک ڈاؤن کی رہنمائی"
+
+![مارک کروم کا نمونہ](data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPSczMjAnIGhlaWdodD0nOTAnIHZpZXdCb3g9JzAgMCAzMjAgOTAnPjxyZWN0IHdpZHRoPSczMjAnIGhlaWdodD0nOTAnIHJ4PScxNCcgZmlsbD0nIzBiNjZkOCcvPjx0ZXh0IHg9JzE2MCcgeT0nNTcnIGZvbnQtZmFtaWx5PSdBcmlhbCcgZm9udC1zaXplPSczMCcgZm9udC13ZWlnaHQ9JzcwMCcgZmlsbD0nd2hpdGUnIHRleHQtYW5jaG9yPSdtaWRkbGUnPk1hcmtDaHJvbWU8L3RleHQ+PC9zdmc+)
+
+## ۴۔ فہرستیں
+
+**بلٹ والی فہرست**
+
+- پہلا نکتہ
+- دوسرا نکتہ
+  - ذیلی نکتہ
+  - ایک اور ذیلی نکتہ
+    - تیسری سطح کا نکتہ
+- تیسرا نکتہ
+
+**ترتیب وار فہرست**
+
+1. ایڈیٹر کھولیں
+2. اپنا متن لکھیں
+   1. ٹول بار استعمال کریں
+   2. یا Markdown خود لکھیں
+3. اپنی فائل محفوظ کریں
+
+**کام کی فہرست**
+
+- [x] کوئی انسٹالیشن درکار نہیں
+- [x] MarkChrome کھول لیا
+- [ ] اپنی پہلی دستاویز لکھیں
+- [ ] اسے PDF میں برآمد کریں
+
+## ۵۔ اقتباسات
+
+> **مشورہ:** کسی بھی \`.md\` یا \`.txt\` فائل کو کھولنے کے لیے اسے ایپ کی ونڈو پر کھینچ کر چھوڑ دیں۔
+>
+> > اقتباس کے اندر بھی ایک اور اقتباس شامل کیا جا سکتا ہے۔
+
+## ۶۔ کوڈ اور پروگرامنگ مثالیں
+
+ان لائن کوڈ کی مثال: \`const answer = 42;\`۔ کوڈ بلاکس میں زبان کے مطابق رنگ اور **Copy** بٹن دستیاب ہوتا ہے۔
+
+\`\`\`javascript
+// صارف کو خوش آمدید کہیں
+function greet(name) {
+  const message = \`Hello, \${name}!\`;
+  console.log(message);
+  return message.length;
+}
+\`\`\`
+
+\`\`\`python
+def fibonacci(n):
+    a, b = 0, 1
+    for _ in range(n):
+        yield a
+        a, b = b, a + b
+
+print(list(fibonacci(10)))
+\`\`\`
+
+\`\`\`json
+{
+  "name": "MarkChrome",
+  "version": "3.0",
+  "features": ["wysiwyg", "mermaid", "katex"]
+}
+\`\`\`
+
+\`\`\`bash
+git add .
+git commit -m "Release 3.0"
+git push origin main
+\`\`\`
+
+## ۷۔ جدولیں اور کالم کی ترتیب
+
+| خصوصیت | موڈ | شارٹ کٹ |
+| :--- | :---: | ---: |
+| فائل محفوظ کریں | دونوں | Ctrl+S |
+| رابطہ شامل کریں | دونوں | Ctrl+K |
+| تلاش اور تبدیلی | دونوں | Ctrl+F |
+| Zen موڈ بند کریں | دونوں | Esc |
+
+جدول کے کالم بائیں، درمیان یا دائیں جانب رکھے جا سکتے ہیں۔ اس کے لیے تقسیم والی سطر میں \`:---\`، \`:---:\` اور \`---:\` استعمال کریں۔
+
+## ۸۔ افقی لکیر
+
+تین ڈیش اپنی الگ سطر میں لکھنے سے افقی لکیر بنتی ہے:
+
+---
+
+## ۹۔ ریاضیاتی فارمولے — KaTeX
+
+فارمولہ جملے کے اندر بھی لکھا جا سکتا ہے: مشہور مساوات $E = mc^2$، یا دائرے کا رقبہ $A = \pi r^2$۔
+
+بلاک فارمولہ الگ سطر میں دکھایا جاتا ہے:
+
+$$x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}$$
+
+$$\sum_{i=1}^{n} i = \frac{n(n+1)}{2}$$
+
+اگر قیمت یا رقم میں ڈالر کا نشان لکھنا ہو تو اسے کوڈ میں رکھیں، مثلاً \`$5\` یا \`$19.99\`، تاکہ اسے ریاضیاتی فارمولا نہ سمجھا جائے۔
+
+## ۱۰۔ خاکے اور فلوچارٹس — Mermaid
+
+**فلوچارٹ کی مثال:**
+
+\`\`\`mermaid
+graph TD
+    A[مارک ڈاؤن لکھیں] --> B{کون سا موڈ؟}
+    B -->|بصری| C[صفحے پر ترمیم کریں]
+    B -->|سورس| D[بائیں پینل میں ترمیم کریں]
+    C --> E[محفوظ یا برآمد کریں]
+    D --> E
+\`\`\`
+
+**سیکوئنس ڈایاگرام کی مثال:**
+
+\`\`\`mermaid
+sequenceDiagram
+    participant U as صارف
+    participant M as MarkChrome
+    U->>M: مارک ڈاؤن لکھیں
+    M-->>U: فوری پیش نظارہ
+    U->>M: PDF برآمد کریں
+    M-->>U: دستاویز تیار
+\`\`\`
+
+## ۱۱۔ YAML فرنٹ میٹر اور دستاویز کی معلومات
+
+اس دستاویز کے بالکل آغاز میں دو \`---\` لائنوں کے درمیان YAML فرنٹ میٹر موجود ہے۔ اس میں عنوان، مصنف اور ٹیگز جیسی معلومات رکھی جاتی ہیں۔ MarkChrome اسے الگ میٹا ڈیٹا باکس میں دکھاتا ہے۔ یہ طریقہ Hugo، Jekyll اور MkDocs جیسے Static Site Generators کے لیے مفید ہے۔
+
+## ۱۲۔ شارٹ کٹس، فوری کمانڈز اور ایڈیٹر کی سہولتیں
+
+- سورس ایڈیٹر میں \`//date\` لکھ کر Space دبائیں تو موجودہ تاریخ اور وقت شامل ہو جاتے ہیں۔
+- سورس ایڈیٹر میں \`//table\` لکھ کر Space دبائیں تو ابتدائی جدول شامل ہو جاتا ہے۔
+- **Ctrl+S** فائل محفوظ کرنے کے لیے۔
+- **Ctrl+B** موٹا متن، **Ctrl+I** ترچھا متن، **Ctrl+K** رابطہ شامل کرنے کے لیے۔
+- **Ctrl+F** تلاش اور تبدیلی کے لیے۔
+- **Esc** Zen موڈ سے باہر آنے کے لیے۔
+- خاکہ (Outline) عنوانات کے درمیان فوری نقل و حرکت دیتا ہے۔
+- تین تھیمز، خودکار ڈرافٹ بحالی، فائل کھولنے/محفوظ کرنے، اور ڈریگ اینڈ ڈراپ کی سہولت بھی دستیاب ہے۔
+- اسکرین شاٹ کو براہِ راست پیسٹ کیا جا سکتا ہے؛ بصری ایڈیٹر میں پیسٹ کیے گئے متن کی بنیادی فارمیٹنگ بھی برقرار رکھی جاتی ہے۔
+
+## ۱۳۔ خاص علامات کو بعینہٖ دکھانا
+
+کسی Markdown علامت سے پہلے بیک سلیش لگائیں تو وہ فارمیٹنگ کے بجائے عام حرف کے طور پر دکھائی دیتی ہے: \*یہ ترچھا نہیں ہے\*، \# یہ عنوان نہیں، اور \[یہ رابطہ نہیں\]۔
+
+## ۱۴۔ MarkChrome کے دونوں ایڈیٹر موڈز
+
+- **Visual Editor (WYSIWYG):** پہلے سے منتخب موڈ۔ پیش نظارہ میں براہِ راست کلک کرکے لکھیں اور فارمیٹ کریں؛ تبدیلیاں Markdown سورس میں واپس منتقل ہوتی ہیں۔
+- **Markdown Workspace:** سورس اور لائیو پیش نظارہ ساتھ دکھاتا ہے۔ یہاں Mermaid خاکے، KaTeX فارمولے اور Markdown سورس کی براہِ راست ترمیم آزمائیں۔
+- ٹول بار سے H1، H2، H3، بولڈ، اٹالک، اسٹرائیک تھرو، ہائی لائٹ، لنک، تصویر، فہرست، ٹاسک، جدول، اقتباس، افقی لکیر اور کوڈ داخل کریں۔
+- Markdown کی جانچ (Validate)، نیا ڈاکیومنٹ، فائل کھولنا، محفوظ کرنا، Save As، Rich Text نقل کرنا، HTML اور PDF برآمد کرنا بھی دستیاب ہے۔
+- Zen موڈ غیر ضروری انٹرفیس چھپا دیتا ہے؛ دوبارہ ظاہر کرنے کے لیے Esc یا Exit Zen استعمال کریں۔
+- تلاش، اگلا/پچھلا نتیجہ، ایک نتیجہ تبدیل کرنا، تمام نتائج تبدیل کرنا اور Match Case بھی آزمائیں۔
+
+---
+
+*یہ اردو نمائش MarkChrome کی معاون Markdown خصوصیات اور ایڈیٹر کے اہم عملی افعال کا نمونہ ہے۔ اسے بطورِ رہنما محفوظ رکھیں یا **New** کے ذریعے کسی بھی وقت حذف کر دیں۔*
+
+
+
 `;
 
 const savedDraft = localStorage.getItem('markchrome_draft');
