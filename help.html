@@ -2,1101 +2,294 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MarkChrome 2.0 — Help &amp; User Guide</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MarkChrome — Help &amp; User Guide</title>
 <style>
-    /* ── TOKENS ─────────────────────────────────────────────── */
-    :root {
-        --navy:      #1e2330;
-        --panel:     #2a3145;
-        --hover:     #323a52;
-        --accent:    #4f8ef7;
-        --green:     #2ecc71;
-        --orange:    #e67e22;
-        --purple:    #9b59b6;
-        --text:      #c9d1e0;
-        --text-dim:  #7a869a;
-        --text-bright:#e8edf5;
-        --border:    #1a1f2e;
-        --white:     #ffffff;
-        --sidebar-w: 240px;
-    }
-
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-    html { scroll-behavior: smooth; }
-
-    body {
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-        background: var(--navy);
-        color: var(--text);
-        line-height: 1.7;
-        font-size: 15px;
-    }
-
-    /* ── LAYOUT ──────────────────────────────────────────────── */
-    .layout {
-        display: flex;
-        min-height: 100vh;
-    }
-
-    /* ── SIDEBAR ─────────────────────────────────────────────── */
-    .sidebar {
-        width: var(--sidebar-w);
-        background: var(--panel);
-        border-right: 1px solid var(--border);
-        position: fixed;
-        top: 0; left: 0; bottom: 0;
-        overflow-y: auto;
-        display: flex;
-        flex-direction: column;
-        z-index: 10;
-    }
-
-    .sidebar-logo {
-        padding: 22px 20px 16px;
-        border-bottom: 1px solid var(--border);
-    }
-
-    .sidebar-logo .app-name {
-        font-size: 1.1rem;
-        font-weight: 800;
-        color: var(--accent);
-        letter-spacing: 0.02em;
-    }
-
-    .sidebar-logo .app-sub {
-        font-size: 0.72rem;
-        color: var(--text-dim);
-        margin-top: 2px;
-    }
-
-    .nav-section {
-        padding: 14px 0 4px;
-    }
-
-    .nav-label {
-        font-size: 0.65rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.1em;
-        color: var(--text-dim);
-        padding: 0 20px 6px;
-    }
-
-    .nav-link {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        padding: 7px 20px;
-        font-size: 0.82rem;
-        color: var(--text);
-        text-decoration: none;
-        border-left: 2px solid transparent;
-        transition: background 0.12s, border-color 0.12s, color 0.12s;
-        cursor: pointer;
-    }
-
-    .nav-link:hover {
-        background: var(--hover);
-        color: var(--text-bright);
-    }
-
-    .nav-link.active {
-        border-left-color: var(--accent);
-        color: var(--accent);
-        background: rgba(79,142,247,0.08);
-    }
-
-    .nav-icon { font-size: 0.9rem; flex-shrink: 0; }
-
-    .sidebar-footer {
-        margin-top: auto;
-        padding: 16px 20px;
-        border-top: 1px solid var(--border);
-        font-size: 0.7rem;
-        color: var(--text-dim);
-    }
-
-    /* ── MAIN CONTENT ────────────────────────────────────────── */
-    .main {
-        margin-left: var(--sidebar-w);
-        flex: 1;
-        padding: 0;
-    }
-
-    /* ── HERO ────────────────────────────────────────────────── */
-    .hero {
-        background: linear-gradient(135deg, #1e2330 0%, #2a3145 60%, #1e2a3a 100%);
-        border-bottom: 1px solid var(--border);
-        padding: 60px 56px 48px;
-        position: relative;
-        overflow: hidden;
-    }
-
-    .hero::before {
-        content: '';
-        position: absolute;
-        top: -60px; right: -60px;
-        width: 320px; height: 320px;
-        border-radius: 50%;
-        background: radial-gradient(circle, rgba(79,142,247,0.12) 0%, transparent 70%);
-        pointer-events: none;
-    }
-
-    .hero-eyebrow {
-        font-size: 0.72rem;
-        font-weight: 700;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-        color: var(--accent);
-        margin-bottom: 10px;
-    }
-
-    .hero h1 {
-        font-size: 2.2rem;
-        font-weight: 800;
-        color: var(--text-bright);
-        line-height: 1.2;
-        margin-bottom: 14px;
-    }
-
-    .hero p {
-        font-size: 1rem;
-        color: var(--text);
-        max-width: 560px;
-        line-height: 1.6;
-    }
-
-    .hero-badges {
-        display: flex;
-        gap: 8px;
-        margin-top: 22px;
-        flex-wrap: wrap;
-    }
-
-    .badge {
-        background: rgba(79,142,247,0.15);
-        border: 1px solid rgba(79,142,247,0.3);
-        color: var(--accent);
-        font-size: 0.72rem;
-        font-weight: 600;
-        padding: 4px 11px;
-        border-radius: 20px;
-    }
-
-    /* ── CONTENT SECTIONS ────────────────────────────────────── */
-    .content {
-        padding: 48px 56px;
-        max-width: 860px;
-    }
-
-    .section {
-        margin-bottom: 60px;
-        scroll-margin-top: 24px;
-    }
-
-    .section-eyebrow {
-        font-size: 0.65rem;
-        font-weight: 700;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-        color: var(--accent);
-        margin-bottom: 6px;
-    }
-
-    .section h2 {
-        font-size: 1.45rem;
-        font-weight: 700;
-        color: var(--text-bright);
-        margin-bottom: 16px;
-        padding-bottom: 10px;
-        border-bottom: 1px solid var(--border);
-    }
-
-    .section h3 {
-        font-size: 1rem;
-        font-weight: 700;
-        color: var(--text-bright);
-        margin: 24px 0 8px;
-    }
-
-    .section p {
-        margin-bottom: 12px;
-        color: var(--text);
-    }
-
-    /* ── CALLOUT BOXES ───────────────────────────────────────── */
-    .callout {
-        border-radius: 8px;
-        padding: 14px 18px;
-        margin: 18px 0;
-        font-size: 0.88rem;
-        display: flex;
-        gap: 12px;
-        align-items: flex-start;
-    }
-
-    .callout-icon { font-size: 1.1rem; flex-shrink: 0; margin-top: 1px; }
-
-    .callout.tip {
-        background: rgba(46,204,113,0.1);
-        border: 1px solid rgba(46,204,113,0.25);
-        color: #a8e6c3;
-    }
-
-    .callout.note {
-        background: rgba(79,142,247,0.1);
-        border: 1px solid rgba(79,142,247,0.25);
-        color: #a8c8f8;
-    }
-
-    .callout.warning {
-        background: rgba(230,126,34,0.1);
-        border: 1px solid rgba(230,126,34,0.25);
-        color: #f0c49a;
-    }
-
-    /* ── INTERFACE DIAGRAM ───────────────────────────────────── */
-    .interface-diagram {
-        border: 1px solid var(--border);
-        border-radius: 10px;
-        overflow: hidden;
-        margin: 20px 0;
-        font-size: 0.8rem;
-    }
-
-    .diag-bar {
-        background: var(--panel);
-        padding: 9px 14px;
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        border-bottom: 1px solid var(--border);
-        flex-wrap: wrap;
-    }
-
-    .diag-label {
-        background: var(--hover);
-        color: var(--text-dim);
-        padding: 3px 8px;
-        border-radius: 4px;
-        font-size: 0.7rem;
-        font-weight: 600;
-        white-space: nowrap;
-    }
-
-    .diag-label.highlight {
-        background: rgba(79,142,247,0.2);
-        color: var(--accent);
-        border: 1px solid rgba(79,142,247,0.35);
-    }
-
-    .diag-panes {
-        display: flex;
-        height: 110px;
-    }
-
-    .diag-pane {
-        flex: 1;
-        padding: 12px 14px;
-        font-size: 0.75rem;
-        color: var(--text-dim);
-        font-family: monospace;
-        line-height: 1.6;
-    }
-
-    .diag-pane.editor-side {
-        background: #252b3b;
-        border-right: 1px solid var(--border);
-    }
-
-    .diag-pane.preview-side {
-        background: #fff;
-        color: #555;
-        font-family: sans-serif;
-    }
-
-    .diag-pane-label {
-        font-size: 0.62rem;
-        font-weight: 700;
-        letter-spacing: 0.1em;
-        text-transform: uppercase;
-        margin-bottom: 6px;
-        opacity: 0.6;
-    }
-
-    .diag-pane.editor-side .diag-pane-label { color: #e06c75; }
-    .diag-pane.preview-side .diag-pane-label { color: #2ecc71; }
-
-    /* ── TOOLBAR REFERENCE TABLE ─────────────────────────────── */
-    .ref-table {
-        width: 100%;
-        border-collapse: collapse;
-        margin: 16px 0;
-        font-size: 0.85rem;
-    }
-
-    .ref-table th {
-        background: var(--panel);
-        color: var(--text-dim);
-        font-size: 0.68rem;
-        font-weight: 700;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        padding: 9px 14px;
-        text-align: left;
-        border-bottom: 1px solid var(--border);
-    }
-
-    .ref-table td {
-        padding: 9px 14px;
-        border-bottom: 1px solid rgba(255,255,255,0.04);
-        color: var(--text);
-        vertical-align: top;
-    }
-
-    .ref-table tr:last-child td { border-bottom: none; }
-
-    .ref-table tr:hover td { background: rgba(255,255,255,0.02); }
-
-    .btn-pill {
-        display: inline-block;
-        background: var(--hover);
-        color: var(--text-bright);
-        font-size: 0.72rem;
-        font-weight: 600;
-        padding: 2px 8px;
-        border-radius: 4px;
-        white-space: nowrap;
-    }
-
-    .kbd {
-        display: inline-block;
-        background: var(--panel);
-        border: 1px solid var(--hover);
-        border-bottom-width: 2px;
-        color: var(--text-bright);
-        font-family: monospace;
-        font-size: 0.75rem;
-        padding: 1px 7px;
-        border-radius: 4px;
-        white-space: nowrap;
-    }
-
-    .result-text {
-        color: var(--text-dim);
-        font-size: 0.82rem;
-    }
-
-    /* ── SHORTCUT GRID ───────────────────────────────────────── */
-    .shortcut-grid {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 10px;
-        margin: 16px 0;
-    }
-
-    .shortcut-card {
-        background: var(--panel);
-        border: 1px solid var(--border);
-        border-radius: 8px;
-        padding: 14px 16px;
-        display: flex;
-        align-items: center;
-        gap: 14px;
-    }
-
-    .shortcut-card .kbd-block {
-        display: flex;
-        gap: 4px;
-        flex-shrink: 0;
-    }
-
-    .shortcut-card .desc {
-        font-size: 0.83rem;
-        color: var(--text);
-    }
-
-    /* ── STEP LIST ───────────────────────────────────────────── */
-    .steps {
-        list-style: none;
-        margin: 16px 0;
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-    }
-
-    .steps li {
-        display: flex;
-        gap: 14px;
-        align-items: flex-start;
-    }
-
-    .step-num {
-        background: var(--accent);
-        color: #fff;
-        font-size: 0.72rem;
-        font-weight: 800;
-        width: 22px;
-        height: 22px;
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex-shrink: 0;
-        margin-top: 1px;
-    }
-
-    .step-body { font-size: 0.88rem; color: var(--text); }
-    .step-body strong { color: var(--text-bright); }
-
-    /* ── FAQ ─────────────────────────────────────────────────── */
-    .faq-item {
-        border: 1px solid var(--border);
-        border-radius: 8px;
-        margin-bottom: 10px;
-        overflow: hidden;
-    }
-
-    .faq-q {
-        padding: 14px 18px;
-        font-weight: 600;
-        font-size: 0.9rem;
-        color: var(--text-bright);
-        cursor: pointer;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        background: var(--panel);
-        user-select: none;
-        transition: background 0.12s;
-    }
-
-    .faq-q:hover { background: var(--hover); }
-
-    .faq-q .chevron {
-        font-size: 0.7rem;
-        transition: transform 0.2s;
-        color: var(--text-dim);
-    }
-
-    .faq-item.open .chevron { transform: rotate(180deg); }
-
-    .faq-a {
-        display: none;
-        padding: 14px 18px;
-        font-size: 0.87rem;
-        color: var(--text);
-        background: rgba(0,0,0,0.15);
-        border-top: 1px solid var(--border);
-        line-height: 1.65;
-    }
-
-    .faq-item.open .faq-a { display: block; }
-
-    /* ── MARKDOWN CHEAT SHEET ────────────────────────────────── */
-    .cheat-grid {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 10px;
-        margin: 16px 0;
-    }
-
-    .cheat-card {
-        background: var(--panel);
-        border: 1px solid var(--border);
-        border-radius: 8px;
-        overflow: hidden;
-    }
-
-    .cheat-card .cheat-md {
-        background: #252b3b;
-        padding: 10px 14px;
-        font-family: 'Courier New', monospace;
-        font-size: 0.8rem;
-        color: #abb2bf;
-        border-bottom: 1px solid var(--border);
-    }
-
-    .cheat-card .cheat-result {
-        padding: 10px 14px;
-        font-size: 0.85rem;
-        color: var(--text);
-    }
-
-    .cheat-card .cheat-result strong { color: var(--text-bright); }
-    .cheat-card .cheat-result em { font-style: italic; }
-    .cheat-card .cheat-result del { text-decoration: line-through; color: var(--text-dim); }
-    .cheat-card .cheat-result mark { background: #fff3b0; color: #333; padding: 0 3px; border-radius: 2px; }
-    .cheat-card .cheat-result code { background: #1e2330; padding: 1px 5px; border-radius: 3px; font-family: monospace; font-size: 0.82em; }
-
-    /* ── RESPONSIVE ──────────────────────────────────────────── */
-    @media (max-width: 720px) {
-        .sidebar { display: none; }
-        .main { margin-left: 0; }
-        .hero, .content { padding: 30px 20px; }
-        .shortcut-grid, .cheat-grid { grid-template-columns: 1fr; }
-    }
-
-    /* ── v2.0 additions ─────────────────────────────────────── */
-    .main code, .ref-table code, .faq-a code { background: var(--panel); padding: 1px 6px; border-radius: 4px; font-family: Consolas, "Courier New", monospace; font-size: 0.88em; color: var(--green); }
-    .main pre { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; margin: 14px 0; overflow-x: auto; font-family: Consolas, "Courier New", monospace; font-size: 0.85rem; color: var(--text-bright); line-height: 1.6; }
-    .main pre code { background: none; padding: 0; color: inherit; }
-    .new-tag { display:inline-block; background: var(--green); color:#0b1a10; font-size:0.62rem; font-weight:800; letter-spacing:.06em; padding:2px 7px; border-radius:20px; margin-left:8px; vertical-align:middle; text-transform:uppercase; }
-    .main h2 .new-tag { font-size:0.6rem; }
+:root { --bg:#1b1f2a; --panel:#232838; --panel2:#2a3045; --text:#d7dcea; --bright:#fff; --dim:#8b93a7; --accent:#4f8ef7; --green:#2ecc71; --amber:#f0b429; --border:#343b52; --code:#11141c; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.6; }
+.wrap { display: flex; height: 100%; }
+nav { width: 190px; flex-shrink: 0; background: var(--panel); border-right: 1px solid var(--border); overflow-y: auto; padding: 14px 8px; }
+nav .brand { color: var(--bright); font-weight: 800; font-size: 1rem; padding: 0 8px; }
+nav .brand small { display: block; color: var(--dim); font-weight: 500; font-size: .7rem; margin-bottom: 10px; }
+nav a { display: block; color: var(--dim); text-decoration: none; padding: 6px 8px; border-radius: 6px; font-size: .82rem; }
+nav a:hover { background: var(--panel2); color: var(--bright); }
+nav a.active { background: var(--accent); color: #fff; }
+.main { flex: 1; overflow-y: auto; padding: 22px 30px 60px; scroll-behavior: smooth; }
+.in { max-width: 820px; margin: 0 auto; }
+h1 { color: var(--bright); font-size: 1.5rem; margin-bottom: 6px; }
+h2 { color: var(--bright); font-size: 1.12rem; margin: 30px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+h3 { color: var(--bright); font-size: .92rem; margin: 16px 0 6px; }
+p { margin: 8px 0; }
+ul, ol { margin: 8px 0 8px 22px; }
+li { margin: 3px 0; }
+b, strong { color: var(--bright); }
+code { background: var(--code); color: var(--green); padding: 1px 6px; border-radius: 4px; font-family: Consolas, "Courier New", monospace; font-size: .86em; }
+pre { background: var(--code); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; margin: 4px 0; overflow-x: auto; font-family: Consolas, "Courier New", monospace; font-size: .8rem; line-height: 1.5; color: #c9d1e0; white-space: pre; }
+kbd { display: inline-block; background: var(--panel2); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 0 6px; font-family: Consolas, monospace; font-size: .8em; color: var(--bright); }
+table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: .85rem; }
+th, td { border: 1px solid var(--border); padding: 6px 10px; text-align: left; vertical-align: top; }
+th { background: var(--panel2); color: var(--bright); }
+td:first-child { white-space: nowrap; }
+td.w { white-space: normal; }
+.note { background: var(--panel); border-left: 3px solid var(--accent); border-radius: 4px; padding: 8px 12px; margin: 10px 0; font-size: .86rem; }
+.note.warn { border-color: var(--amber); }
+.lead { color: var(--dim); }
+.tags span { display: inline-block; background: var(--panel2); color: var(--dim); font-size: .72rem; padding: 2px 9px; border-radius: 99px; margin: 2px 4px 2px 0; }
+details { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; margin: 6px 0; }
+summary { cursor: pointer; padding: 8px 12px; color: var(--bright); font-weight: 600; font-size: .88rem; }
+details > div { padding: 0 12px 10px; font-size: .86rem; }
+@media (max-width: 640px) {
+  .wrap { flex-direction: column; }
+  nav { width: 100%; display: flex; overflow-x: auto; overflow-y: hidden; border-right: 0; border-bottom: 1px solid var(--border); padding: 6px; }
+  nav .brand { display: none; }
+  nav a { white-space: nowrap; }
+  .main { padding: 14px 14px 50px; }
+  td:first-child { white-space: normal; }
+}
 </style>
 </head>
 <body>
+<div class="wrap">
+<nav>
+  <div class="brand">MarkChrome<small>Help · Version 3.0</small></div>
+  <a href="#start" class="active">Getting started</a>
+  <a href="#modes">Two modes</a>
+  <a href="#toolbar">Toolbar</a>
+  <a href="#markdown">Markdown reference</a>
+  <a href="#shortcuts">Shortcuts</a>
+  <a href="#find">Find &amp; Replace</a>
+  <a href="#tools">Outline, Zen, Validate</a>
+  <a href="#look">Themes &amp; languages</a>
+  <a href="#files">Files &amp; export</a>
+  <a href="#install">Install as an app</a>
+  <a href="#faq">Questions</a>
+</nav>
+<div class="main"><div class="in">
 
-<div class="layout">
+<h1>MarkChrome Help</h1>
+<p class="lead">A Markdown editor that runs in your browser. Type on the formatted page or in the Markdown source; your document stays in sync. No account, and your files stay on your computer.</p>
+<div class="tags"><span>Visual Editor</span><span>Diagrams &amp; math</span><span>Find &amp; Replace</span><span>Zen mode</span><span>Urdu Nastaliq</span><span>English · Español · اردو</span></div>
 
-<aside class="sidebar">
-    <div class="sidebar-logo">
-        <div class="app-name">MarkChrome</div>
-        <div class="app-sub">User Guide · Release 2.0</div>
-    </div>
-    <nav>
-        <div class="nav-section">
-            <div class="nav-label">Getting Started</div>
-            <a class="nav-link active" href="#overview"><span class="nav-icon">🏠</span> Overview</a>
-            <a class="nav-link" href="#whats-new"><span class="nav-icon">🆕</span> What's New in 2.0</a>
-            <a class="nav-link" href="#interface"><span class="nav-icon">🖥️</span> The Interface</a>
-            <a class="nav-link" href="#first-document"><span class="nav-icon">✏️</span> Your First Document</a>
-        </div>
-        <div class="nav-section">
-            <div class="nav-label">Using the Editor</div>
-            <a class="nav-link" href="#toolbar"><span class="nav-icon">🔧</span> Toolbar Buttons</a>
-            <a class="nav-link" href="#markdown"><span class="nav-icon">📝</span> Markdown Cheat Sheet</a>
-            <a class="nav-link" href="#shortcuts"><span class="nav-icon">⌨️</span> Shortcuts &amp; Shortcodes</a>
-            <a class="nav-link" href="#tables"><span class="nav-icon">⊞</span> Working with Tables</a>
-        </div>
-        <div class="nav-section">
-            <div class="nav-label">Power Features</div>
-            <a class="nav-link" href="#diagrams"><span class="nav-icon">📊</span> Diagrams &amp; Math</a>
-            <a class="nav-link" href="#navigate"><span class="nav-icon">🔎</span> Outline, Find &amp; Zen</a>
-            <a class="nav-link" href="#validator"><span class="nav-icon">✅</span> Validator</a>
-            <a class="nav-link" href="#themes"><span class="nav-icon">🌓</span> Themes &amp; Languages</a>
-        </div>
-        <div class="nav-section">
-            <div class="nav-label">Files</div>
-            <a class="nav-link" href="#files"><span class="nav-icon">📁</span> Open, Save &amp; Export</a>
-        </div>
-        <div class="nav-section">
-            <div class="nav-label">Help</div>
-            <a class="nav-link" href="#faq"><span class="nav-icon">❓</span> Common Questions</a>
-            <a class="nav-link" href="#tips"><span class="nav-icon">💡</span> Tips &amp; Tricks</a>
-        </div>
-    </nav>
-    <div class="sidebar-footer">MarkChrome 2.0 &copy; 2026</div>
-</aside>
+<section id="start">
+<h2>Getting started</h2>
+<ol>
+<li>Click <b>New</b> for a blank page (it asks first if you have unsaved changes), or just edit the welcome document, which shows every feature.</li>
+<li>Click the right-hand page and type (Visual Editor), or type in the left pane (Markdown Workspace).</li>
+<li>Click a toolbar button to format. Select text first, or place the cursor where it should go.</li>
+<li>Press <kbd>Ctrl</kbd>+<kbd>S</kbd> to save. The first time you choose a name and location. An <b>orange dot</b> beside the filename means unsaved changes.</li>
+</ol>
+<p><b>The screen:</b> the toolbar on top; the <b>Markdown source</b> on the left; the <b>rendered page</b> on the right (editable in Visual Editor mode); a status bar with Lines, Words, Chars and the cursor position (Ln, Col). On phones the panes stack and the buttons scroll sideways.</p>
+</section>
 
-<main class="main">
+<section id="modes">
+<h2>Two modes</h2>
+<p>The mode button at the left of the toolbar switches between them. MarkChrome starts in Visual Editor.</p>
+<table>
+<tr><th>Mode</th><th>What it does</th></tr>
+<tr><td><b>✨ Visual Editor</b></td><td class="w">The right page is editable, like a word processor. Everything you do is converted to clean Markdown on the left.</td></tr>
+<tr><td><b>📝 Markdown Workspace</b></td><td class="w">The right page is a read-only preview. You write Markdown on the left and the preview follows a moment later.</td></tr>
+</table>
+<p>Switching never changes your document, and the panes scroll together. The toolbar formats the pane that belongs to the current mode.</p>
+<h3>Display-only in Visual Editor (switch to Markdown Workspace to change)</h3>
+<ul>
+<li><b>Diagrams and formulas</b> (you edit their code), and the <b>front matter box</b>.</li>
+<li><b>Task checkboxes</b>: change <code>[ ]</code> to <code>[x]</code> in the source.</li>
+<li><b>Adding or removing table rows and columns.</b> Cell text can be edited directly.</li>
+</ul>
+<h3>Smart paste (Visual Editor)</h3>
+<p>Pasting from a website or Word keeps headings, bold, lists, tables, links and images, and drops the fonts, colours and spacing. Pasted plain text containing Markdown (<code>**bold**</code>, <code>- list</code>) becomes formatted content. A pasted screenshot is embedded in the document (in the source pane too, as an inline image, which makes the file larger). Content copied from MarkChrome's own diagrams or formulas is pasted unchanged.</p>
+</section>
 
-    <div class="hero">
-        <div class="hero-eyebrow">User Guide · Release 2.0</div>
-        <h1>Welcome to MarkChrome 2.0</h1>
-        <p>MarkChrome is a two-pane Markdown workspace. You type on the left and see a beautiful, formatted result on the right — instantly. Version 2.0 adds diagrams, math, an outline sidebar, find &amp; replace, Zen mode, a validator and three languages.</p>
-        <div class="hero-badges">
-            <span class="badge">No account needed</span>
-            <span class="badge">Works in your browser</span>
-            <span class="badge">Saves to your computer</span>
-        </div>
-    </div>
+<section id="toolbar">
+<h2>Toolbar</h2>
+<p>Formatting buttons act on your selection; with nothing selected they insert placeholder text to overwrite. Clicking a button never moves the cursor. Click a formatting button again to remove it.</p>
+<table>
+<tr><th>Button</th><th>What it does</th></tr>
+<tr><td>☰ Outline</td><td class="w">Opens the list of headings (see <a href="#tools" style="color:var(--accent)">Outline</a>).</td></tr>
+<tr><td>H1 H2 H3</td><td class="w">Headings. In the source pane they work on every selected line.</td></tr>
+<tr><td>B &nbsp;I &nbsp;S &nbsp;★</td><td class="w">Bold (<kbd>Ctrl</kbd>+<kbd>B</kbd>), italic (<kbd>Ctrl</kbd>+<kbd>I</kbd>), strikethrough, highlight.</td></tr>
+<tr><td>🔗 Link · 🖼 Image</td><td class="w">Open a dialog. Link (<kbd>Ctrl</kbd>+<kbd>K</kbd>) pre-fills your selected text. Image asks for alt text and a web address.</td></tr>
+<tr><td>• List · 1. List · ☑ Task</td><td class="w">Bullets, numbered list, checklist. They work on every selected line.</td></tr>
+<tr><td>⊞ Table</td><td class="w">Inserts a 3-column starter table.</td></tr>
+<tr><td>" Quote · — HR</td><td class="w">Block quote; horizontal divider.</td></tr>
+<tr><td>`Code · ``` Block</td><td class="w">Inline code; code block (starts as JavaScript, change the language name after the opening fence).</td></tr>
+<tr><td>🌓 Theme · language</td><td class="w">See <a href="#look" style="color:var(--accent)">Themes &amp; languages</a>.</td></tr>
+<tr><td>Zen · Validate</td><td class="w">Distraction-free writing; a check for common Markdown mistakes.</td></tr>
+<tr><td>New · Open · Save · Save As…</td><td class="w">File actions (see <a href="#files" style="color:var(--accent)">Files</a>).</td></tr>
+<tr><td>Copy Rich Text · Export HTML · Export PDF</td><td class="w">Output (see <a href="#files" style="color:var(--accent)">Files</a>).</td></tr>
+<tr><td>Help</td><td class="w">Opens this guide. Close it with the Close button or <kbd>Esc</kbd>.</td></tr>
+</table>
+<p>Find &amp; Replace has no button: press <kbd>Ctrl</kbd>+<kbd>F</kbd>.</p>
+</section>
 
-    <div class="content">
-
-        <div class="section" id="overview">
-            <div class="section-eyebrow">Getting Started</div>
-            <h2>What is MarkChrome?</h2>
-            <p>MarkChrome is a writing app for creating clean, well-formatted documents — notes, reports, README files, blog posts or journals.</p>
-            <p>It uses a simple text format called <strong style="color:var(--text-bright)">Markdown</strong>. You add formatting (headings, bold, lists) with plain characters like <code>#</code>, <code>**</code> and <code>-</code>. Your file stays small, portable and readable anywhere.</p>
-            <div class="callout note">
-                <span class="callout-icon">ℹ️</span>
-                <div>You don't need to know Markdown to use MarkChrome. Click any toolbar button to insert the formatting for you, and learn the symbols as you go.</div>
-            </div>
-
-        </div>
-
-        <div class="section" id="whats-new">
-            <div class="section-eyebrow">Getting Started</div>
-            <h2>What's New in 2.0</h2>
-            <p>Release 2.0 is a major upgrade. Here is everything that is new:</p>
-            <table class="ref-table">
-                <thead><tr><th>Feature</th><th>What it does</th></tr></thead>
-                <tbody>
-                    <tr><td>📊 <strong>Mermaid diagrams</strong></td><td>Write flowcharts and sequence diagrams as text inside a <code>```mermaid</code> block.</td></tr>
-                    <tr><td>∑ <strong>KaTeX math</strong></td><td>Beautiful formulas with <code>$…$</code> (inline) and <code>$$…$$</code> (block).</td></tr>
-                    <tr><td>🎨 <strong>Code highlighting</strong></td><td>Coloured syntax for many languages, plus a Copy button on every code block.</td></tr>
-                    <tr><td>☰ <strong>Outline sidebar</strong></td><td>A clickable table of contents built from your headings.</td></tr>
-                    <tr><td>🔎 <strong>Find &amp; Replace</strong></td><td>Find Next, Replace and Replace All in a slim bar (Ctrl+F / Ctrl+H).</td></tr>
-                    <tr><td>🧘 <strong>Zen mode</strong></td><td>Hides all menus so you can focus. Esc to exit.</td></tr>
-                    <tr><td>✅ <strong>Validator</strong></td><td>Checks your Markdown for common mistakes in one click.</td></tr>
-                    <tr><td>📋 <strong>Copy Rich Text</strong></td><td>Copies your formatted document (diagrams included) so you can paste into Word, Docs or email.</td></tr>
-                    <tr><td>📋 <strong>YAML front matter</strong></td><td>Metadata blocks at the top (<code>---</code>) display neatly — handy for Hugo, Jekyll and MkDocs.</td></tr>
-                    <tr><td>🖼 <strong>Paste &amp; drop</strong></td><td>Paste a screenshot directly, or drag a .md / .txt file onto the window to open it.</td></tr>
-                    <tr><td>🌐 <strong>3 languages</strong></td><td>English, Español and اردو (with right-to-left layout).</td></tr>
-                    <tr><td>🌓 <strong>High-contrast theme</strong></td><td>A third theme for accessibility, next to dark and light.</td></tr>
-                    <tr><td>⚡ <strong>Shortcodes</strong></td><td>Type <code>//date</code> or <code>//table</code> + Space for instant snippets.</td></tr>
-                </tbody>
-            </table>
-
-            <div class="callout warning">
-                <span class="callout-icon">⚠️</span>
-                <div><strong>Changed in 2.0:</strong> the right-hand preview is now <em>read-only</em> (it is for viewing). All typing happens in the left Markdown pane, which makes the result more reliable and the file always clean Markdown.</div>
-            </div>
-
-        </div>
-
-        <div class="section" id="interface">
-            <div class="section-eyebrow">Getting Started</div>
-            <h2>The Interface</h2>
-            <p>The app has these main areas:</p>
-            <div class="interface-diagram">
-                <div class="diag-bar">
-                    <span class="diag-label highlight">☰ Outline</span>
-                    <span class="diag-label highlight">H1</span>
-                    <span class="diag-label highlight">B</span>
-                    <span class="diag-label highlight">I</span>
-                    <span class="diag-label highlight">🔗 Link</span>
-                    <span class="diag-label highlight">⊞ Table</span>
-                    <span class="diag-label highlight">🌓 Theme</span>
-                    <span style="margin-left:auto;display:flex;gap:6px;">
-                        <span class="diag-label" style="background:#8e44ad;color:#fff;">Zen</span>
-                        <span class="diag-label" style="background:#e67e22;color:#fff;">New</span>
-                        <span class="diag-label" style="background:#4f8ef7;color:#fff;">Open</span>
-                        <span class="diag-label" style="background:#2ecc71;color:#111;">Save</span>
-                    </span>
-                </div>
-                <div class="diag-panes">
-                    <div class="diag-pane editor-side">
-                        <div class="diag-pane-label">① Markdown Source</div>
-                        # My Heading<br>**Bold** and *italic*<br>- Item one<br>- Item two
-                    </div>
-                    <div class="diag-pane preview-side">
-                        <div class="diag-pane-label">② Rendered Preview</div>
-                        <span style="font-size:1.1em;font-weight:800;color:#111;">My Heading</span><br><strong>Bold</strong> and <em>italic</em><br>• Item one<br>• Item two
-                    </div>
-                </div>
-            </div>
-            <h3>① Menu &amp; Toolbar</h3>
-            <p>The top row has Zen, Validate, New, Open, Save, Save As…, Copy Rich Text, Export HTML, Export PDF, Help and the language picker. The formatting row below inserts Markdown for you.</p>
-            <h3>② Markdown Source (left pane)</h3>
-            <p>This is where you type. Drag a file onto it, or paste text and screenshots.</p>
-            <h3>③ Rendered Preview (right pane)</h3>
-            <p>Shows the finished document live — with diagrams, math and highlighted code. Scrolling stays in sync with the left pane.</p>
-            <h3>④ Outline sidebar &amp; Status bar</h3>
-            <p>The <strong>☰ Outline</strong> button opens a list of your headings. The bottom bar shows line, word and character counts and your cursor position.</p>
-        </div>
-
-        <div class="section" id="first-document">
-            <div class="section-eyebrow">Getting Started</div>
-            <h2>Writing Your First Document</h2>
-            <ul class="steps">
-                <li>
-                    <span class="step-num">1</span>
-                    <div class="step-body">Click <strong>New</strong> to start with a blank page. If you have unsaved changes, the app asks first.</div>
-                </li>
-                <li>
-                    <span class="step-num">2</span>
-                    <div class="step-body">Click inside the <strong>left pane</strong> and type. The right pane updates as you write.</div>
-                </li>
-                <li>
-                    <span class="step-num">3</span>
-                    <div class="step-body">Use the <strong>toolbar buttons</strong> to add headings, bold text, lists, tables, links or images. Place your cursor first, then click.</div>
-                </li>
-                <li>
-                    <span class="step-num">4</span>
-                    <div class="step-body">Press <kbd class="kbd">Ctrl</kbd> + <kbd class="kbd">S</kbd> to save. The first time, you choose where to save it on your computer.</div>
-                </li>
-            </ul>
-
-            <div class="callout tip">
-                <span class="callout-icon">✅</span>
-                <div>A small dot beside the filename shows you have unsaved changes. It disappears once you save.</div>
-            </div>
-
-        </div>
-
-        <div class="section" id="toolbar">
-            <div class="section-eyebrow">Using the Editor</div>
-            <h2>Toolbar Buttons</h2><p>Every button inserts formatting at your cursor. If text is selected, it wraps that text.</p>
-            <table class="ref-table">
-                <thead><tr><th>Button</th><th>What it does</th></tr></thead>
-                <tbody>
-                    <tr><td><span class="btn-pill">H1 · H2 · H3</span></td><td>Headings, from largest to smallest</td></tr>
-                    <tr><td><span class="btn-pill">B</span></td><td>Bold text</td></tr>
-                    <tr><td><span class="btn-pill">I</span></td><td>Italic text</td></tr>
-                    <tr><td><span class="btn-pill">S</span></td><td>Strikethrough</td></tr>
-                    <tr><td><span class="btn-pill">★</span></td><td>Highlight (<code>==text==</code>)</td></tr>
-                    <tr><td><span class="btn-pill">🔗 Link</span></td><td>Opens a box for the link text and web address</td></tr>
-                    <tr><td><span class="btn-pill">🖼 Image</span></td><td>Opens a box for the image description and address</td></tr>
-                    <tr><td><span class="btn-pill">• List</span></td><td>Bulleted list</td></tr>
-                    <tr><td><span class="btn-pill">1. List</span></td><td>Numbered list</td></tr>
-                    <tr><td><span class="btn-pill">☑ Task</span></td><td>Checklist item</td></tr>
-                    <tr><td><span class="btn-pill">⊞ Table</span></td><td>Inserts a 3-column table to fill in</td></tr>
-                    <tr><td><span class="btn-pill">" Quote</span></td><td>Blockquote</td></tr>
-                    <tr><td><span class="btn-pill">— HR</span></td><td>Horizontal line</td></tr>
-                    <tr><td><span class="btn-pill">`Code</span></td><td>Inline code</td></tr>
-                    <tr><td><span class="btn-pill">``` Block</span></td><td>Code block (JavaScript by default — change the word after the backticks)</td></tr>
-                    <tr><td><span class="btn-pill">🌓 Theme</span></td><td>Cycles through the three themes</td></tr>
-                </tbody>
-            </table>
-
-        </div>
-
-        <div class="section" id="markdown">
-            <div class="section-eyebrow">Using the Editor</div>
-            <h2>Markdown Cheat Sheet</h2><p>Prefer typing to clicking? Type these directly in the left pane.</p>
-            <div class="cheat-grid">
-                <div class="cheat-card">
-                    <div class="cheat-md"># Heading 1</div>
-                    <div class="cheat-result"><span style="font-size:1.2em;font-weight:800;color:var(--text-bright);">Heading 1</span></div>
-                </div>
-                <div class="cheat-card">
-                    <div class="cheat-md">**bold text**</div>
-                    <div class="cheat-result"><strong>bold text</strong></div>
-                </div>
-                <div class="cheat-card">
-                    <div class="cheat-md">*italic text*</div>
-                    <div class="cheat-result"><em>italic text</em></div>
-                </div>
-                <div class="cheat-card">
-                    <div class="cheat-md">~~strikethrough~~</div>
-                    <div class="cheat-result"><s>strikethrough</s></div>
-                </div>
-                <div class="cheat-card">
-                    <div class="cheat-md">==highlight==</div>
-                    <div class="cheat-result"><mark>highlight</mark></div>
-                </div>
-                <div class="cheat-card">
-                    <div class="cheat-md">- Bullet item</div>
-                    <div class="cheat-result">• Bullet item</div>
-                </div>
-                <div class="cheat-card">
-                    <div class="cheat-md">1. Numbered item</div>
-                    <div class="cheat-result">1. Numbered item</div>
-                </div>
-                <div class="cheat-card">
-                    <div class="cheat-md">- [x] Done task</div>
-                    <div class="cheat-result">☑ Done task</div>
-                </div>
-                <div class="cheat-card">
-                    <div class="cheat-md">[Link text](https://…)</div>
-                    <div class="cheat-result"><span style="color:var(--accent);text-decoration:underline;">Link text</span></div>
-                </div>
-                <div class="cheat-card">
-                    <div class="cheat-md">![Alt text](image-url)</div>
-                    <div class="cheat-result">An image</div>
-                </div>
-                <div class="cheat-card">
-                    <div class="cheat-md">&gt; Quote</div>
-                    <div class="cheat-result"><span style="border-left:3px solid var(--accent);padding-left:8px;">Quote</span></div>
-                </div>
-                <div class="cheat-card">
-                    <div class="cheat-md">---</div>
-                    <div class="cheat-result">a horizontal line</div>
-                </div>
-                <div class="cheat-card">
-                    <div class="cheat-md">`code`</div>
-                    <div class="cheat-result"><code>code</code></div>
-                </div>
-                <div class="cheat-card">
-                    <div class="cheat-md">$E=mc^2$</div>
-                    <div class="cheat-result">Inline math</div>
-                </div>
-                <div class="cheat-card">
-                    <div class="cheat-md">Text[^1]</div>
-                    <div class="cheat-result">Footnote marker</div>
-                </div>
-            </div>
-        </div>
-
-        <div class="section" id="shortcuts">
-            <div class="section-eyebrow">Using the Editor</div>
-            <h2>Keyboard Shortcuts &amp; Shortcodes</h2>
-            <p>Shortcuts work when the left (Markdown) pane is active.</p>
-            <div class="shortcut-grid">
-                <div class="shortcut-card">
-                    <div class="kbd-block"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">S</kbd></div>
-                    <div class="desc">Save the file</div>
-                </div>
-                <div class="shortcut-card">
-                    <div class="kbd-block"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">B</kbd></div>
-                    <div class="desc">Bold</div>
-                </div>
-                <div class="shortcut-card">
-                    <div class="kbd-block"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">I</kbd></div>
-                    <div class="desc">Italic</div>
-                </div>
-                <div class="shortcut-card">
-                    <div class="kbd-block"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">K</kbd></div>
-                    <div class="desc">Insert a link</div>
-                </div>
-                <div class="shortcut-card">
-                    <div class="kbd-block"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">F</kbd></div>
-                    <div class="desc">Find &amp; Replace bar</div>
-                </div>
-                <div class="shortcut-card">
-                    <div class="kbd-block"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">H</kbd></div>
-                    <div class="desc">Find &amp; Replace bar</div>
-                </div>
-                <div class="shortcut-card">
-                    <div class="kbd-block"><kbd class="kbd">Tab</kbd></div>
-                    <div class="desc">Indent (inserts 4 spaces)</div>
-                </div>
-                <div class="shortcut-card">
-                    <div class="kbd-block"><kbd class="kbd">Esc</kbd></div>
-                    <div class="desc">Exit Zen mode</div>
-                </div>
-            </div>
-            <div class="callout tip">
-                <span class="callout-icon">💡</span>
-                <div>On a Mac, use <kbd class="kbd">⌘</kbd> instead of <kbd class="kbd">Ctrl</kbd>.</div>
-            </div>
-
-            <h3>Shortcodes</h3>
-            <p>Type one of these and press <strong>Space</strong>:</p>
-            <table class="ref-table">
-                <thead><tr><th>Type this</th><th>You get</th></tr></thead>
-                <tbody>
-                    <tr><td><code>//date</code></td><td>The current date and time, in italics</td></tr>
-                    <tr><td><code>//table</code></td><td>A ready-made 2-column table</td></tr>
-                </tbody>
-            </table>
-
-        </div>
-
-        <div class="section" id="tables">
-            <div class="section-eyebrow">Using the Editor</div>
-            <h2>Working with Tables</h2>
-            <h3>Creating a table</h3>
-            <p>Click <strong>⊞ Table</strong> (or type <code>//table</code> and Space). You get this:</p>
-<pre><code>| Header 1 | Header 2 | Header 3 |
-| :------- | :------: | -------: |
-| Cell 1   | Cell 2   | Cell 3   |</code></pre>
-            <h3>Editing</h3>
-            <p>Click in the left pane and change the text between the <code>|</code> bars. The preview table updates instantly.</p>
-            <h3>Adding rows and columns</h3>
-            <p>To add a row, start a new line and type another row of <code>|</code> cells. To add a column, add a <code>|</code> cell to every row (including the header and the dashed line).</p>
-            <h3>Aligning columns</h3>
-            <p>On the dashed line: <code>:---</code> left, <code>:---:</code> centre, <code>---:</code> right.</p>
-            <h3>Deleting</h3>
-            <p>Select the table lines in the left pane and press Delete.</p>
-            <div class="callout note">
-                <span class="callout-icon">ℹ️</span>
-                <div>Every row must start with a <code>|</code>. The Validator will warn you if one doesn't.</div>
-            </div>
-
-        </div>
-
-        <div class="section" id="diagrams">
-            <div class="section-eyebrow">Power Features</div>
-            <h2>Diagrams &amp; Math<span class="new-tag">New</span></h2>
-            <h3>Mermaid diagrams</h3>
-            <p>Insert a code block and write <code>mermaid</code> after the backticks:</p>
-<pre><code>```mermaid
+<section id="markdown">
+<h2>Markdown reference</h2>
+<p>You can type these in the source pane, or just use the toolbar. MarkChrome understands standard CommonMark and GitHub-style Markdown.</p>
+<table>
+<tr><th>Type this</th><th>You get</th></tr>
+<tr><td><pre># Heading 1
+## Heading 2   (up to ######)</pre></td><td class="w">Headings</td></tr>
+<tr><td><code>**bold**</code> <code>*italic*</code> <code>***both***</code></td><td class="w"><b>bold</b>, <i>italic</i>, <b><i>both</i></b></td></tr>
+<tr><td><code>~~strike~~</code> <code>==highlight==</code> <code>`code`</code></td><td class="w">strikethrough, highlight, inline code</td></tr>
+<tr><td><pre>- item
+- item
+    - nested item</pre></td><td class="w">Bullet list (indent to nest)</td></tr>
+<tr><td><pre>1. first
+2. second</pre></td><td class="w">Numbered list</td></tr>
+<tr><td><pre>- [ ] to do
+- [x] done</pre></td><td class="w">Task list</td></tr>
+<tr><td><pre>&gt; a quote
+&gt; &gt; a nested quote</pre></td><td class="w">Block quotes</td></tr>
+<tr><td><code>---</code> on its own line</td><td class="w">Horizontal divider</td></tr>
+<tr><td><code>\*not italic\*</code></td><td class="w">A backslash shows a symbol as plain text. A single line break stays a line break.</td></tr>
+<tr><td><pre>[text](https://example.com)
+[text](url "tooltip")
+[text][ref]  ...  [ref]: url
+&lt;https://example.com&gt;</pre></td><td class="w">Links: normal, with tooltip, reference-style, automatic</td></tr>
+<tr><td><code>![alt text](image-url)</code></td><td class="w">Image (scaled to fit the page width)</td></tr>
+<tr><td><pre>| Name  | Age |
+| :---- | --: |
+| Alice | 30  |</pre></td><td class="w">Table. In the divider row <code>:---</code> aligns left, <code>:---:</code> centre, <code>---:</code> right.</td></tr>
+<tr><td><pre>---
+title: My Document
+tags: [notes, draft]
+---</pre></td><td class="w">Front matter (for Hugo, Jekyll, MkDocs). It must start on the very first line. It shows as a read-only box and is kept exactly as written.</td></tr>
+<tr><td><pre>```python
+print("hi")
+```</pre></td><td class="w">Colour-coded code with a <b>Copy</b> button.</td></tr>
+<tr><td><pre>```mermaid
 graph TD
-    A[Write Markdown] --> B[Live Preview]
-    B --> C[Export PDF]
-```</code></pre>
-            <p>The preview turns it into a flowchart. Sequence diagrams, and other Mermaid types, work too.</p>
-            <h3>Math formulas (KaTeX)</h3>
-            <p>Inline: <code>$E = mc^2$</code>. Whole-line block:</p>
-<pre><code>$$
-\int_0^1 x^2 \, dx = \frac{1}{3}
-$$</code></pre>
-            <h3>Code highlighting</h3>
-            <p>Put the language name after the opening backticks (for example <code>```python</code> or <code>```javascript</code>). Hover a code block in the preview to see its <strong>Copy</strong> button.</p>
-            <div class="callout note">
-                <span class="callout-icon">ℹ️</span>
-                <div>Diagrams, math and highlighting load from the internet, so you need to be online when you open the app.</div>
-            </div>
+  A[Write] --&gt; B[Save]
+```</pre></td><td class="w">A diagram (flowcharts, sequence diagrams and more).</td></tr>
+<tr><td><code>$E=mc^2$</code><br><code>$$ ... $$</code></td><td class="w">Inline formula; centred display formula.</td></tr>
+</table>
+<h3>Tables</h3>
+<p>Insert one with <b>⊞ Table</b> (in the source it goes after the current line), or type <code>//table</code> and a space. In Visual Editor, click a cell and type. To <b>add a row</b>, add a new line in the same pipe format; to <b>add a column</b>, add a <code>| New |</code> cell to every row, including a <code>---</code> in the divider row. To delete a row, delete its line. Keep each row on one line, starting with <code>|</code>.</p>
+<div class="note warn">Writing prices? Two <code>$</code> signs can be mistaken for a formula. Put amounts in code, like <code>`$25`</code>. The <code>\( … \)</code> and <code>\[ … \]</code> math styles are not supported.</div>
+<div class="note">Everything MarkChrome needs (diagrams, math, code colours, PDF export and the Urdu font) is built into this one file, so it works fully offline.</div>
+</section>
 
-        </div>
+<section id="shortcuts">
+<h2>Shortcuts</h2>
+<p>On a Mac use <kbd>⌘</kbd> instead of <kbd>Ctrl</kbd>.</p>
+<table>
+<tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td class="w">Save</td><td><kbd>Ctrl</kbd>+<kbd>F</kbd> / <kbd>Ctrl</kbd>+<kbd>H</kbd></td><td class="w">Find &amp; Replace</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>B</kbd> / <kbd>I</kbd></td><td class="w">Bold / italic</td><td><kbd>Enter</kbd> / <kbd>Shift</kbd>+<kbd>Enter</kbd></td><td class="w">Next / previous match (in the find box)</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td class="w">Insert link</td><td><kbd>Esc</kbd></td><td class="w">Close the find bar, leave Zen, or close Help</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td class="w">Undo</td><td><kbd>Tab</kbd></td><td class="w">4 spaces (in the source)</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>P</kbd></td><td class="w">Print the formatted page only</td><td><code>//date</code> / <code>//table</code> + <kbd>Space</kbd></td><td class="w">Insert the date and time / a starter table (in the source)</td></tr>
+</table>
+</section>
 
-        <div class="section" id="navigate">
-            <div class="section-eyebrow">Power Features</div>
-            <h2>Outline, Find &amp; Replace, and Zen Mode<span class="new-tag">New</span></h2>
-            <h3>☰ Outline</h3>
-            <p>Click <strong>☰ Outline</strong> (top-left) to see all your H1–H3 headings. Click one to jump straight to it in both panes.</p>
-            <h3>🔎 Find &amp; Replace</h3>
-            <ul class="steps">
-                <li>
-                    <span class="step-num">1</span>
-                    <div class="step-body">Press <kbd class="kbd">Ctrl</kbd> + <kbd class="kbd">F</kbd> (or <kbd class="kbd">Ctrl</kbd> + <kbd class="kbd">H</kbd>).</div>
-                </li>
-                <li>
-                    <span class="step-num">2</span>
-                    <div class="step-body">Type what to find, and what to replace it with.</div>
-                </li>
-                <li>
-                    <span class="step-num">3</span>
-                    <div class="step-body">Click <strong>Find Next</strong>, <strong>Replace</strong> (one) or <strong>Replace All</strong>.</div>
-                </li>
-            </ul>
+<section id="find">
+<h2>Find &amp; Replace</h2>
+<p>Press <kbd>Ctrl</kbd>+<kbd>F</kbd> (or <kbd>Ctrl</kbd>+<kbd>H</kbd>). It works in both modes and marks every match in <b>both panes</b>: yellow for each match, orange for the current one. Both panes scroll to it.</p>
+<ol>
+<li>Type in <b>Find</b> (selected text is filled in for you). The counter shows <i>3 of 12</i>, or <i>No results</i> in red.</li>
+<li><kbd>Enter</kbd> or <b>Find Next</b> goes forward; <kbd>Shift</kbd>+<kbd>Enter</kbd> or <b>◀</b> goes back.</li>
+<li>Tick <b>Aa</b> to match case exactly.</li>
+<li>Type in <b>Replace</b>, then <b>Replace</b> (or <kbd>Enter</kbd> in that box) changes the current match, or <b>Replace All</b> changes every match and reports how many.</li>
+<li>Close with <b>✕</b> or <kbd>Esc</kbd>.</li>
+</ol>
+<ul>
+<li><b>Visual Editor</b> searches the text you see. Text that exists only in the Markdown code (a link address, say) is found in the code instead and the counter adds <i>· code</i>. Diagrams, formulas and the front matter box are not searched on the page.</li>
+<li><b>Markdown Workspace</b> searches the source and also marks the matching text on the page where it can.</li>
+</ul>
+<div class="note warn">In Visual Editor, Replace edits the page directly, so <kbd>Ctrl</kbd>+<kbd>Z</kbd> may not undo it. Save first, or use Markdown Workspace where undo works. If some matches remain only in the code, the message says so (for example <i>5 replaced · 2 left in code</i>).</div>
+</section>
 
-            <h3>🧘 Zen mode</h3>
-            <p>Click <strong>Zen</strong> to hide menus and focus on writing. Press <kbd class="kbd">Esc</kbd> to come back — on a phone, tap the <strong>✕ Exit Zen</strong> button.</p>
-        </div>
+<section id="tools">
+<h2>Outline, Zen &amp; Validate</h2>
+<p><b>☰ Outline</b> opens a side list of your H1–H3 headings. Click one to jump to it in both panes. It starts hidden; close it with ✕ or by clicking ☰ again.</p>
+<p><b>Zen</b> hides the toolbar, outline and status bar and shows only the pane you are working in: the formatted page in Visual Editor, the source in Markdown Workspace. Leave with <kbd>Esc</kbd> or <b>✕ Exit Zen</b>. <kbd>Ctrl</kbd>+<kbd>F</kbd> still works.</p>
+<p><b>Validate</b> reads your Markdown (it never changes it) and reports: a code block that was never closed; an unmatched single <code>*</code>; and any line containing <code>|</code> that does not start with one (reported with the line number). Treat results as hints: ordinary text or <code>*</code> bullets can be flagged.</p>
+</section>
 
-        <div class="section" id="validator">
-            <div class="section-eyebrow">Power Features</div>
-            <h2>Markdown Validator<span class="new-tag">New</span></h2>
-            <p>Click <strong>Validate</strong> to scan your document. It looks for:</p>
-            <ul class="steps">
-                <li><span class="step-num">1</span><div class="step-body">Code blocks that were opened with <code>```</code> but never closed.</div></li>
-                <li><span class="step-num">2</span><div class="step-body">A lone <code>*</code> that could break italic formatting.</div></li>
-                <li><span class="step-num">3</span><div class="step-body">Table rows that don't start with <code>|</code>, with the line number shown.</div></li>
-            </ul>
-            <div class="callout tip">
-                <span class="callout-icon">✅</span>
-                <div>Run Validate before you export or publish a README — it takes one second.</div>
-            </div>
+<section id="look">
+<h2>Themes &amp; languages</h2>
+<p><b>🌓 Theme</b> cycles: <b>Standard</b> (white page) → <b>Dark</b> (diagrams turn dark too) → <b>High contrast</b> (black with yellow and white, for the whole interface) → back to Standard.</p>
+<p>The <b>language menu</b> offers English, Español and اردو. It translates the Outline title, the Lines/Words/Chars labels, the Find &amp; Replace labels and the drag-and-drop hint; Urdu also flips the interface to right-to-left. Toolbar buttons, dialogs and this guide stay in English.</p>
+<h3>Writing in Urdu</h3>
+<p>Works in any language setting. MarkChrome sets right-to-left direction for each paragraph, heading, list item and table cell, puts bullets and quote bars on the correct side (English items in a mixed list stay left-to-right), adds line spacing for tall letters (in the source pane too when much of the document is Urdu), and shows Urdu in a Nastaliq font: <i>Jameel Noori Nastaleeq</i> if installed on your computer, otherwise the built-in Noto Nastaliq Urdu. Exported HTML keeps this styling.</p>
+</section>
 
-        </div>
+<section id="files">
+<h2>Files &amp; export</h2>
+<table>
+<tr><th>Action</th><th>What happens</th></tr>
+<tr><td>New</td><td class="w">Blank document named <i>untitled.md</i>. Asks first if there are unsaved changes.</td></tr>
+<tr><td>Open</td><td class="w">Opens a <code>.md</code>, <code>.markdown</code> or <code>.txt</code> file. Asks first if there are unsaved changes.</td></tr>
+<tr><td>Drag &amp; drop</td><td class="w">Drop a file on the window to open it. <b>This replaces the current document without asking</b>, so save first.</td></tr>
+<tr><td>Save</td><td class="w">First time: choose a name and location. After that it writes back to the same file.</td></tr>
+<tr><td>Save As…</td><td class="w">Saves a copy under a new name or location.</td></tr>
+<tr><td>Export HTML</td><td class="w">A standalone web page named after your file. Formulas and code colours look plainer than in the app because their stylesheets are not included.</td></tr>
+<tr><td>Export PDF</td><td class="w">A Letter-size PDF of the formatted page with half-inch margins. It uses the current theme, so choose <b>Standard</b> for a paper-friendly result.</td></tr>
+<tr><td>Copy Rich Text</td><td class="w">Copies the formatted document to paste into Word, Google Docs or email. Diagrams are converted to pictures.</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>P</kbd></td><td class="w">Prints only the formatted page.</td></tr>
+</table>
+<div class="note warn">Opening and saving files in place works best in Chrome and Edge. In other browsers, Open uses a standard file chooser and Save downloads the file to your Downloads folder.</div>
+<h3>Draft recovery</h3>
+<p>While you have unsaved changes, MarkChrome keeps a recovery copy in <b>this browser</b> every 3 seconds. If the tab closes or the browser crashes, your text and filename come back next time, marked as unsaved. The copy is cleared when you save, open a file or start a new document. After recovering, the first Save asks where to put the file again.</p>
+<div class="note">This is a safety net, not a replacement for saving. MarkChrome does not write your file automatically and does not warn you when you close the tab, so press <kbd>Ctrl</kbd>+<kbd>S</kbd> regularly. Files are plain <code>.md</code> text that any editor can open.</div>
+</section>
 
-        <div class="section" id="themes">
-            <div class="section-eyebrow">Power Features</div>
-            <h2>Themes &amp; Languages<span class="new-tag">New</span></h2>
-            <h3>🌓 Themes</h3>
-            <p>Click <strong>Theme</strong> to cycle through three looks: the default, a dark preview, and a <strong>high-contrast</strong> mode (strong yellow-on-black) for easier reading.</p>
-            <h3>🌐 Languages</h3>
-            <p>Use the language picker in the top bar to switch the interface between <strong>English</strong>, <strong>Español</strong> and <strong>اردو</strong>. Urdu switches the layout to right-to-left.</p>
-            <h3>YAML front matter</h3>
-            <p>If your file starts with a block like this, MarkChrome shows it as a tidy metadata box:</p>
-<pre><code>---
-title: My Post
-date: 2026-10-23
-tags: [notes, ideas]
----</code></pre>
-        </div>
+<section id="install">
+<h2>Install as an app</h2>
+<p>In Edge or Chrome on Windows, MarkChrome can be installed so it opens in its own window, with a Start menu and taskbar icon, and can open your <code>.md</code> files directly. Install it from the MarkChrome <b>website</b> (not from a downloaded file).</p>
+<ol>
+<li>Open the MarkChrome website in Edge or Chrome.</li>
+<li>Click the install icon at the right end of the address bar, then <b>Install</b>. (Or use the browser menu: <b>Apps → Install this site as an app</b> in Edge, <b>Cast, save and share → Install page as app</b> in Chrome. Menu names vary a little between versions.)</li>
+<li>To open Markdown files with it: right-click a <code>.md</code> file → <b>Open with → Choose another app</b>, pick <b>MarkChrome</b>, tick <b>Always use this app</b> and click <b>OK</b>.</li>
+</ol>
+<p>After that, double-clicking a <code>.md</code> file opens it in MarkChrome and <kbd>Ctrl</kbd>+<kbd>S</kbd> saves back to the same file. The first time for each file, the browser may ask <i>Allow MarkChrome to edit this file?</i>; choose <b>Allow</b>. If the open window has unsaved changes, it asks before another file replaces them.</p>
+<div class="note">The installed app starts with no internet only if the website also provides the small <code>sw.js</code> file next to the page; without it, the installed app needs the website to be reachable when it starts. The single downloaded file always works offline. If you update MarkChrome and don't see the change, close and reopen the app.</div>
+</section>
 
-        <div class="section" id="files">
-            <div class="section-eyebrow">Files</div>
-            <h2>Open, Save &amp; Export</h2>
-            <h3>New document</h3>
-            <p>Click <strong>New</strong>. You'll be asked first if there are unsaved changes.</p>
-            <h3>Opening a file</h3>
-            <p>Click <strong>Open</strong> and choose a .md or .txt file — or simply <strong>drag the file onto the window</strong>.</p>
-            <h3>Saving</h3>
-            <p>Click <strong>Save</strong> or press <kbd class="kbd">Ctrl</kbd> + <kbd class="kbd">S</kbd>. The first time you choose a location; after that it saves to the same file. <strong>Save As…</strong> makes a copy under a new name.</p>
-            <h3>Export HTML</h3>
-            <p>Creates one standalone web page you can open anywhere or send to others.</p>
-            <h3>Export PDF</h3>
-            <p>Creates a PDF of your formatted preview. (You can also press <kbd class="kbd">Ctrl</kbd> + <kbd class="kbd">P</kbd> to print.)</p>
-            <h3>Copy Rich Text</h3>
-            <p>Copies the formatted document — diagrams included — to your clipboard. Paste it into Word, Google Docs or an email and the formatting stays.</p>
-            <h3>Pasting screenshots</h3>
-            <p>Copy a screenshot and paste (Ctrl+V) in the left pane. It is embedded in your document.</p>
-            <div class="callout note">
-                <span class="callout-icon">ℹ️</span>
-                <div>Files are saved as plain <strong>.md</strong> Markdown text, which opens in any text editor and works with GitHub, blogs and note apps. Firefox and Safari don't support direct overwrite-saving, so they download a new copy each time.</div>
-            </div>
+<section id="faq">
+<h2>Questions</h2>
+<details><summary>My heading went to the wrong place.</summary><div>Click once in the line you want before pressing H1/H2/H3, so MarkChrome knows which line you mean. Pressing it on a line that is already that heading removes it.</div></details>
+<details><summary>I can't tick a checkbox, or click into a diagram or formula.</summary><div>They are display-only in Visual Editor. Switch to Markdown Workspace and edit the source: change <code>[ ]</code> to <code>[x]</code>, or edit the diagram or formula code. The page redraws as you type.</div></details>
+<details><summary>A diagram or formula shows as plain text.</summary><div>Check that the block is labelled <code>mermaid</code>, or the formula is wrapped in <code>$ … $</code> or <code>$$ … $$</code>. If that does not help, refresh the page. <b>Validate</b> can catch an unclosed code block.</div></details>
+<details><summary>Can I use MarkChrome offline?</summary><div>Yes, fully. Writing, diagrams, math, code colours, PDF export and the Urdu font are all built into the file. The only step that needs a connection is installing the app from a website.</div></details>
+<details><summary>How do I undo?</summary><div><kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes in whichever pane you are working in. A Replace All made in Visual Editor may not be undoable, so save first or do large replacements in Markdown Workspace.</div></details>
+<details><summary>Validate flagged a line that looks fine.</summary><div>Validate only looks for patterns, such as a line with <code>|</code> that doesn't start with one, or an odd number of <code>*</code>. If the line renders correctly you can ignore the warning.</div></details>
+<details><summary>I dropped a file and my document was replaced.</summary><div>Dropping opens the file immediately, with no warning. If your edits were unsaved, MarkChrome may offer the recovery copy the next time you open it. Save before dropping a file.</div></details>
+<details><summary>What open-source software is inside?</summary><div>marked, DOMPurify, Prism, KaTeX, Mermaid, html2pdf.js and the Noto Nastaliq Urdu font. Their licences are included in the file (search its source for <code>third-party-notices</code>).</div></details>
+<details><summary>Something else?</summary><div>Email <b>aatayyab@yahoo.com</b> with your browser and what you were doing.</div></details>
+</section>
 
-        </div>
-
-        <div class="section" id="faq">
-            <div class="section-eyebrow">Help</div>
-            <h2>Common Questions</h2>
-            <div class="faq-item">
-                <div class="faq-q" onclick="toggleFaq(this)">
-                    Is my writing uploaded anywhere? <span class="chevron">▼</span>
-                </div>
-                <div class="faq-a">No. Everything stays in your browser. MarkChrome has no server and no account. Only the supporting libraries (diagrams, math, PDF) are downloaded from public CDNs.</div>
-            </div>
-
-            <div class="faq-item">
-                <div class="faq-q" onclick="toggleFaq(this)">
-                    I closed the tab by accident. Is my work lost? <span class="chevron">▼</span>
-                </div>
-                <div class="faq-a">Probably not. MarkChrome caches your draft every 3 seconds. Reopen the app and your last draft is restored. Saving to a file is still the safest option.</div>
-            </div>
-
-            <div class="faq-item">
-                <div class="faq-q" onclick="toggleFaq(this)">
-                    Can I type in the right-hand preview? <span class="chevron">▼</span>
-                </div>
-                <div class="faq-a">Not in 2.0. The preview is read-only. Type in the left pane — the preview updates as you type.</div>
-            </div>
-
-            <div class="faq-item">
-                <div class="faq-q" onclick="toggleFaq(this)">
-                    My diagram, math or PDF export isn't working. <span class="chevron">▼</span>
-                </div>
-                <div class="faq-a">These need an internet connection to load their libraries. Check your connection and refresh. If your network blocks cdn.jsdelivr.net or cdnjs.cloudflare.com, they won't load.</div>
-            </div>
-
-            <div class="faq-item">
-                <div class="faq-q" onclick="toggleFaq(this)">
-                    Why does the Validate button say there's an error? <span class="chevron">▼</span>
-                </div>
-                <div class="faq-a">It points to a likely mistake: an unclosed code block, a lone <code>*</code>, or a table row missing its leading <code>|</code>. Fix it in the left pane and validate again.</div>
-            </div>
-
-            <div class="faq-item">
-                <div class="faq-q" onclick="toggleFaq(this)">
-                    How do I undo? <span class="chevron">▼</span>
-                </div>
-                <div class="faq-a">Press <kbd class="kbd">Ctrl</kbd> + <kbd class="kbd">Z</kbd> in the left pane (⌘+Z on Mac).</div>
-            </div>
-
-            <div class="faq-item">
-                <div class="faq-q" onclick="toggleFaq(this)">
-                    Does it work on a phone? <span class="chevron">▼</span>
-                </div>
-                <div class="faq-a">Yes — the layout adapts to small screens, and Zen mode has an Exit button for touch devices. A desktop browser gives the best writing experience.</div>
-            </div>
-
-            <div class="faq-item">
-                <div class="faq-q" onclick="toggleFaq(this)">
-                    How do I report a bug? <span class="chevron">▼</span>
-                </div>
-                <div class="faq-a">Email <a href="mailto:aatayyab@yahoo.com" style="color:var(--accent)">aatayyab@yahoo.com</a> with your browser, operating system and what you were doing.</div>
-            </div>
-
-        </div>
-
-        <div class="section" id="tips">
-            <div class="section-eyebrow">Help</div>
-            <h2>Tips &amp; Tricks</h2>
-            <h3>Select text before clicking toolbar buttons</h3>
-            <p>Select a word, then click <strong>B</strong> and it is wrapped in bold. With nothing selected, a placeholder is inserted for you to replace.</p>
-            <h3>Watch the status bar</h3>
-            <p>Line, word and character counts update live at the bottom.</p>
-            <h3>Use the Outline for long documents</h3>
-            <p>Open ☰ Outline and jump between sections instead of scrolling.</p>
-            <h3>Validate, then export</h3>
-            <p>A quick Validate before Export PDF or Export HTML catches formatting slips.</p>
-            <h3>Back up important files</h3>
-            <p>Keep your .md files in a synced folder, or in a Git repository on GitHub.</p>
-        </div>
-
-    </div>
-</main>
-
+</div></div>
 </div>
-
 <script>
-    function toggleFaq(el) {
-        el.parentElement.classList.toggle('open');
+(function () {
+  var main = document.querySelector('.main');
+  var links = Array.prototype.slice.call(document.querySelectorAll('nav a'));
+  // jump to a section when a link is clicked (inside the guide or from the toolbar table)
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href^="#"]');
+    if (!a) return;
+    var t = document.getElementById(a.getAttribute('href').slice(1));
+    if (t) { e.preventDefault(); t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  });
+  // highlight the section being read
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (!en.isIntersecting) return;
+        links.forEach(function (l) { l.classList.toggle('active', l.getAttribute('href') === '#' + en.target.id); });
+      });
+    }, { root: main, rootMargin: '-10% 0px -75% 0px' });
+    document.querySelectorAll('section[id]').forEach(function (s) { io.observe(s); });
+  }
+  // shown inside MarkChrome's Help window: Esc asks the app to close it
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && window.parent && window.parent !== window) {
+      try { window.parent.postMessage({ markchromeHelp: 'close' }, '*'); } catch (err) {}
     }
-
-    // Highlight active nav link on scroll
-    const sections = document.querySelectorAll('.section[id]');
-    const navLinks  = document.querySelectorAll('.nav-link');
-
-    const observer = new IntersectionObserver(entries => {
-        entries.forEach(entry => {
-            if (entry.isIntersecting) {
-                navLinks.forEach(l => l.classList.remove('active'));
-                const active = document.querySelector(`.nav-link[href="#${entry.target.id}"]`);
-                if (active) active.classList.add('active');
-            }
-        });
-    }, { rootMargin: '-20% 0px -70% 0px' });
-
-    sections.forEach(s => observer.observe(s));
+  });
+})();
 </script>
 </body>
 </html>
